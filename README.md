@@ -123,8 +123,8 @@ differ in how (and how often) they actually run:
 
 - **On-demand catalog pipeline** — run manually whenever new videos are
   published on the channel; there is no schedule or CI job behind it, so it sits
-  dormant between runs (last [sync on 2026-09-22](data/channel-sync-2026-09-22.md),
-  adding 15 videos to the inventory and 10 to the map). Transcript
+  dormant between runs (last [sync on 2026-11-28](data/channel-sync-2026-11-28.md),
+  adding 15 videos to the inventory and 5 to the map). Transcript
   scraping (`get_transcripts.sh`, `scrape_transcripts.js`) and catalog building
   (`build_catalog.js`). Catalog changes are then applied by hand-editing
   the [four catalog sources](scripts/README.md#on-demand-catalog-pipeline) and re-running
