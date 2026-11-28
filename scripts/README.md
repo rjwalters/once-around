@@ -70,6 +70,8 @@ node scripts/generate_table.js > /tmp/once-around-review.json
 
 The [2026-09-22 sync record](../data/channel-sync-2026-09-22.md) documents the
 verified channel, new IDs, coordinate sources, and placement limitations.
+The [2026-11-28 sync record](../data/channel-sync-2026-11-28.md) covers the
+following 15 videos.
 
 ## Scheduled data refreshes
 
