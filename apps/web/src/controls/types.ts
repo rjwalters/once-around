@@ -56,6 +56,12 @@ export interface CelestialControls {
    */
   setARQuaternion(quaternion: THREE.Quaternion): void;
   setEnabled(enabled: boolean): void;
+  /**
+   * Enter/leave AR mode: the device steers, so dragging is frozen, but zoom
+   * stays available within a handheld-usable FOV range. Entering resets a
+   * deeper zoom to a wide default.
+   */
+  setARMode(active: boolean): void;
   // Topocentric mode methods
   setViewMode(mode: ViewMode): void;
   getViewMode(): ViewMode;

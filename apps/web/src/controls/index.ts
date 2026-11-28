@@ -43,6 +43,11 @@ export function createCelestialControls(
   const minFov = 0.001; // Allow deep zoom for resolving Pluto and other small bodies
   const maxFov = 100;
   const zoomSpeed = 0.15; // Multiplicative zoom: each wheel tick changes FOV by 15%
+  // AR mode is handheld: below ~20° the sensor jitter and hand tremor swamp the
+  // view, so pinch-zoom is bounded there and a deeper zoom is reset on entry.
+  const arMinFov = 20;
+  const arDefaultFov = 60;
+  let arMode = false;
 
   // Animation state
   let isAnimating = false;
@@ -317,22 +322,28 @@ export function createCelestialControls(
   }
 
   function onWheel(event: WheelEvent): void {
-    if (!inputEnabled) return;
+    if (!inputEnabled && !arMode) return;
     event.preventDefault();
     // Use multiplicative zoom so each wheel tick changes FOV by a percentage
     // This prevents overshooting at small FOV values
     const zoomFactor = 1 + (event.deltaY > 0 ? zoomSpeed : -zoomSpeed);
-    const newFov = Math.max(minFov, Math.min(maxFov, camera.fov * zoomFactor));
-    if (newFov !== camera.fov) {
-      camera.fov = newFov;
-      camera.updateProjectionMatrix();
-      if (viewMode === "topocentric") {
-        updateTopocentricCamera();
-      } else {
-        updateCameraDirection();
-      }
-      controlsApi.onFovChange?.(camera.fov);
+    applyFov(camera.fov * zoomFactor);
+  }
+
+  /** Clamp and apply a new FOV, refreshing the camera for the active mode. */
+  function applyFov(fov: number): void {
+    const newFov = Math.max(arMode ? arMinFov : minFov, Math.min(maxFov, fov));
+    if (newFov === camera.fov) return;
+    camera.fov = newFov;
+    camera.updateProjectionMatrix();
+    if (arMode && hasARQuaternion) {
+      setARQuaternion(arQuaternion);
+    } else if (viewMode === "topocentric") {
+      updateTopocentricCamera();
+    } else {
+      updateCameraDirection();
     }
+    controlsApi.onFovChange?.(camera.fov);
   }
 
   // ---------------------------------------------------------------------------
@@ -350,7 +361,8 @@ export function createCelestialControls(
   }
 
   function onTouchStart(event: TouchEvent): void {
-    if (!inputEnabled) return;
+    // AR mode freezes dragging (the device steers) but keeps pinch-zoom.
+    if (!inputEnabled && !(arMode && event.touches.length === 2)) return;
     if (event.touches.length === 1) {
       isDragging = true;
       isAnimating = false;
@@ -376,27 +388,21 @@ export function createCelestialControls(
       lastX = event.touches[0].clientX;
       lastY = event.touches[0].clientY;
     } else if (event.touches.length === 2) {
+      // A pinch that was never started (input frozen at touchstart) has no
+      // baseline; without this guard scale is 0 and FOV slams to the minimum.
+      if (!(inputEnabled || arMode) || initialPinchDistance <= 0) return;
       const currentDistance = getTouchDistance(event.touches);
-      const scale = initialPinchDistance / currentDistance;
-      const newFov = Math.max(minFov, Math.min(maxFov, initialFov * scale));
-      if (newFov !== camera.fov) {
-        camera.fov = newFov;
-        camera.updateProjectionMatrix();
-        if (viewMode === "topocentric") {
-          updateTopocentricCamera();
-        } else {
-          updateCameraDirection();
-        }
-        controlsApi.onFovChange?.(camera.fov);
-      }
+      if (currentDistance <= 0) return;
+      applyFov(initialFov * (initialPinchDistance / currentDistance));
     }
   }
 
-  function onTouchEnd(): void {
+  function onTouchEnd(event: TouchEvent): void {
     if (isDragging) {
       correctRoll();
     }
     isDragging = false;
+    if (event.touches.length < 2) initialPinchDistance = 0;
   }
 
   // ---------------------------------------------------------------------------
@@ -708,8 +714,20 @@ export function createCelestialControls(
 
   function setEnabled(enabled: boolean): void {
     inputEnabled = enabled;
+    // Freezing mid-gesture must not leave a drag or pinch live.
+    if (!enabled) {
+      isDragging = false;
+      initialPinchDistance = 0;
+    }
     if (enabled) hasARQuaternion = false;
     domElement.style.cursor = enabled ? "grab" : "default";
+  }
+
+  function setARMode(active: boolean): void {
+    arMode = active;
+    setEnabled(!active);
+    // Zoom is bounded in AR, so never start from a FOV the user can't escape.
+    if (active && camera.fov < arMinFov) applyFov(arDefaultFov);
   }
 
   function setViewMode(mode: ViewMode): void {
@@ -826,6 +844,7 @@ export function createCelestialControls(
     setAltAz,
     setARQuaternion,
     setEnabled,
+    setARMode,
     setViewMode,
     getViewMode,
     setTopocentricParams,

@@ -943,7 +943,7 @@ async function main(): Promise<void> {
       );
       controls.setARQuaternion(correction.multiply(quaternion));
     },
-    setControlsEnabled: (enabled) => controls.setEnabled(enabled),
+    setControlsEnabled: (enabled) => controls.setARMode(!enabled),
     onModeChange: (enabled) => {
       settingsSaver.save({ arModeEnabled: enabled });
       if (enabled) {
