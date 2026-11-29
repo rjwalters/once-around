@@ -334,6 +334,9 @@ async function main(): Promise<void> {
   const timeControls = datetimeInput ? createTimeControls({
     datetimeInput,
     onBeforeTimeChange: () => arModeManagerRef?.disable(),
+    getCurrentDate: () => currentDate,
+    // Hoisted declaration; only invoked on user input, after initialization.
+    onTimeChange: (date) => updateObservationTime(date, true),
   }) : null;
   timeControls?.setupEventListeners();
 

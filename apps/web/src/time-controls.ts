@@ -23,6 +23,18 @@ export interface TimeControlsOptions {
   onJumpToNow?: () => void;
   /** Leave live observation before any user-requested simulation change. */
   onBeforeTimeChange?: () => void;
+  /**
+   * The app's simulated instant. Steps start from this rather than from the
+   * field's text, which cannot hold every instant: it is blank for years it
+   * cannot show, blank while partly edited, and ambiguous in the repeated hour
+   * when daylight saving time ends.
+   */
+  getCurrentDate?: () => Date;
+  /**
+   * Apply a stepped instant directly. Without it the controls fall back to a
+   * "change" event on the field, which re-parses the wall-clock text.
+   */
+  onTimeChange?: (date: Date) => void;
 }
 
 export interface TimeControls {
@@ -39,13 +51,20 @@ export interface TimeControls {
 
 /**
  * Format a Date to datetime-local input value format.
+ *
+ * The year is zero-padded to four digits, as datetime-local requires. Years
+ * the input cannot represent (before 1 CE or after 9999) give "", which shows
+ * the field's empty placeholder instead of a rejected value.
  */
-export function formatDatetimeLocal(date: Date): string {
-  const year = date.getFullYear();
+export function formatDatetimeLocal(date: Date, withSeconds = true): string {
+  const fullYear = date.getFullYear();
+  if (!(fullYear >= 1 && fullYear <= 9999)) return "";
+  const year = String(fullYear).padStart(4, "0");
   const month = String(date.getMonth() + 1).padStart(2, "0");
   const day = String(date.getDate()).padStart(2, "0");
   const hours = String(date.getHours()).padStart(2, "0");
   const minutes = String(date.getMinutes()).padStart(2, "0");
+  if (!withSeconds) return `${year}-${month}-${day}T${hours}:${minutes}`;
   const seconds = String(date.getSeconds()).padStart(2, "0");
   return `${year}-${month}-${day}T${hours}:${minutes}:${seconds}`;
 }
@@ -54,7 +73,7 @@ export function formatDatetimeLocal(date: Date): string {
  * Create time controls for stepping through time.
  */
 export function createTimeControls(options: TimeControlsOptions): TimeControls {
-  const { datetimeInput, onJumpToNow, onBeforeTimeChange } = options;
+  const { datetimeInput, onJumpToNow, onBeforeTimeChange, getCurrentDate, onTimeChange } = options;
 
   let currentStepIndex = 0;
   let playing = false;
@@ -70,14 +89,22 @@ export function createTimeControls(options: TimeControlsOptions): TimeControls {
   function stepTime(direction: 1 | -1): void {
     onBeforeTimeChange?.();
     const currentStep = TIME_STEP_UNITS[currentStepIndex];
-    // Parse datetime-local value explicitly as local time
-    const currentTime = datetimeInput.value
-      ? (parseDatetimeLocal(datetimeInput.value) ?? new Date())
-      : new Date();
-    const newTime = new Date(currentTime.getTime() + direction * currentStep.ms);
+    // Step from the simulated instant. The field's text is only a fallback for
+    // hosts that do not supply one.
+    const currentTime = getCurrentDate?.()
+      ?? (datetimeInput.value ? parseDatetimeLocal(datetimeInput.value) : null)
+      ?? new Date();
+    applyTime(new Date(currentTime.getTime() + direction * currentStep.ms));
+  }
 
-    datetimeInput.value = formatDatetimeLocal(newTime);
-    datetimeInput.dispatchEvent(new Event("change"));
+  /** Show an instant in the field and make it the simulated time. */
+  function applyTime(date: Date): void {
+    datetimeInput.value = formatDatetimeLocal(date);
+    if (onTimeChange) {
+      onTimeChange(date);
+    } else {
+      datetimeInput.dispatchEvent(new Event("change"));
+    }
   }
 
   function stopPlayback(): void {
@@ -103,8 +130,7 @@ export function createTimeControls(options: TimeControlsOptions): TimeControls {
       eclipseBanner.classList.add("hidden");
     }
 
-    datetimeInput.value = formatDatetimeLocal(new Date());
-    datetimeInput.dispatchEvent(new Event("change"));
+    applyTime(new Date());
 
     onJumpToNow?.();
   }
@@ -165,6 +191,16 @@ export function createTimeControls(options: TimeControlsOptions): TimeControls {
       onBeforeTimeChange?.();
       stopPlayback();
     });
+
+    // A cleared or half-edited field reports "" and changes nothing, so put the
+    // simulated time back rather than leave the field out of step with the sky.
+    if (getCurrentDate) {
+      datetimeInput.addEventListener("blur", () => {
+        if (!parseDatetimeLocal(datetimeInput.value)) {
+          datetimeInput.value = formatDatetimeLocal(getCurrentDate());
+        }
+      });
+    }
   }
 
   return {
