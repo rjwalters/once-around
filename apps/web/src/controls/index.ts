@@ -40,6 +40,7 @@ export function createCelestialControls(
   let dragStartY = 0;
 
   // FOV zoom settings
+  // Keep in sync with URL_MIN_FOV / URL_MAX_FOV in url-state.ts (share links).
   const minFov = 0.001; // Allow deep zoom for resolving Pluto and other small bodies
   const maxFov = 100;
   const zoomSpeed = 0.15; // Multiplicative zoom: each wheel tick changes FOV by 15%
