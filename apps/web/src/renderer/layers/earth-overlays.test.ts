@@ -71,8 +71,8 @@ describe("geoToLocalDirection", () => {
  */
 describe("eclipseTrackLocalPositions", () => {
   const RADIUS = 20;
-  const SPAIN_2026 = "2026-08-12T17:46:06Z";
-  const AUSTRALIA_2028 = "2028-07-22T02:55:36Z";
+  const SPAIN_2026 = "2026-08-12T17:45:51Z";
+  const AUSTRALIA_2028 = "2028-07-22T02:55:23Z";
 
   function toVectors(positions: Float32Array): THREE.Vector3[] {
     const out: THREE.Vector3[] = [];
@@ -121,10 +121,10 @@ describe("eclipseTrackLocalPositions", () => {
   });
 
   it("places the 2026 Spain landfall over northern Spain in the local frame", () => {
-    // 43.4N, 6.5W (Asturias coast) — the acceptance landmark. It must sit in the
+    // 43.37N, 6.19W (Asturias coast) — the acceptance landmark. It must sit in the
     // northern hemisphere (y > 0) and west of the prime meridian (z > 0),
     // consistent with the mini-map's northern-Spain landfall.
-    const landfall = geoToLocalDirection(43.4, -6.5).multiplyScalar(RADIUS);
+    const landfall = geoToLocalDirection(43.37, -6.19).multiplyScalar(RADIUS);
     expect(landfall.y).toBeGreaterThan(0);
     expect(landfall.z).toBeGreaterThan(0);
 

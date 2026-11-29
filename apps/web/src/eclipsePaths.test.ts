@@ -6,9 +6,10 @@ import {
   nearestPointOnPath,
   computeLocalCircumstances,
 } from "./eclipsePaths";
+import { TOTAL_SOLAR_ECLIPSES } from "./eclipseData";
 import { buildProjection, renderEclipsePathMapSvg } from "./eclipse-path-map";
 
-const SPAIN_2026 = "2026-08-12T17:46:06Z";
+const SPAIN_2026 = "2026-08-12T17:45:51Z";
 
 // Rough bounding box for peninsular northern Spain (lat 40–44 N, lon 8 W–4 E).
 function inNorthernSpain(p: { lat: number; lon: number }): boolean {
@@ -18,12 +19,25 @@ function inNorthernSpain(p: { lat: number; lon: number }): boolean {
 describe("eclipse path catalog", () => {
   it("has a path for each motivating eclipse", () => {
     for (const dt of [
-      "2024-04-08T18:17:16Z",
-      "2026-08-12T17:46:06Z",
-      "2027-08-02T10:07:50Z",
-      "2028-07-22T02:55:36Z",
+      "2024-04-08T18:17:15Z",
+      "2026-08-12T17:45:51Z",
+      "2027-08-02T10:06:34Z",
+      "2028-07-22T02:55:23Z",
     ]) {
       expect(getEclipsePath(dt), dt).not.toBeNull();
+    }
+  });
+
+  it("puts every catalogued greatest-eclipse point on its own centre line", () => {
+    // The next-eclipse jump sends the observer to the catalogue's lat/lon, so
+    // it must be a place that actually sees totality.
+    const withPath = TOTAL_SOLAR_ECLIPSES.filter((e) => getEclipsePath(e.datetime));
+    expect(withPath).toHaveLength(ECLIPSE_PATHS.length);
+    for (const eclipse of withPath) {
+      const path = getEclipsePath(eclipse.datetime)!;
+      const local = computeLocalCircumstances(path, { lat: eclipse.lat, lon: eclipse.lon });
+      expect(local.insidePath, eclipse.datetime).toBe(true);
+      expect(local.distanceKm, eclipse.datetime).toBeLessThan(5);
     }
   });
 

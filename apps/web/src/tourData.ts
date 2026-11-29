@@ -72,7 +72,7 @@ export const ECLIPSE_2024_TOUR: TourDefinition = {
       // Maximum eclipse (totality)
       target: 'sun',
       fov: 3,
-      datetime: '2024-04-08T18:17:16Z',
+      datetime: '2024-04-08T18:17:15Z',
       holdDuration: 5000,
       transitionDuration: 3000,
       timeMode: 'animate',

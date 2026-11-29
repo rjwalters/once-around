@@ -148,16 +148,16 @@ describe("next-eclipse navigation (#143)", () => {
 
     handler();
 
-    const eclipse = new Date("2027-08-02T10:07:50Z");
+    const eclipse = new Date("2027-08-02T10:06:34Z");
     expect(setObservationTime).toHaveBeenCalledTimes(1);
     expect(setObservationTime.mock.calls[0][0].getTime()).toBe(eclipse.getTime());
     expect(state.currentDate.getTime()).toBe(eclipse.getTime());
-    expect(state.urlT).toBe("2027-08-02T10:07:50.000Z");
-    expect(state.savedDatetime).toBe("2027-08-02T10:07:50.000Z");
+    expect(state.urlT).toBe("2027-08-02T10:06:34.000Z");
+    expect(state.savedDatetime).toBe("2027-08-02T10:06:34.000Z");
     expect(state.riseSetDate.getTime()).toBe(eclipse.getTime());
     // Datetime input (local time, minute precision) moved to the eclipse.
     expect(new Date(state.datetimeInput).getTime()).toBe(
-      new Date(eclipse.getTime() - 50 * 1000).getTime()
+      Math.floor(eclipse.getTime() / 60000) * 60000
     );
   });
 
@@ -187,8 +187,8 @@ describe("next-eclipse navigation (#143)", () => {
     handler();
 
     expect(setObservationTime).toHaveBeenCalledTimes(2);
-    expect(setObservationTime.mock.calls[1][0].toISOString()).toBe("2028-07-22T02:55:36.000Z");
-    expect(state.urlT).toBe("2028-07-22T02:55:36.000Z");
+    expect(setObservationTime.mock.calls[1][0].toISOString()).toBe("2028-07-22T02:55:23.000Z");
+    expect(state.urlT).toBe("2028-07-22T02:55:23.000Z");
     expect(elements.get("eclipse-banner")!.classList.contains("hidden")).toBe(false);
   });
 
