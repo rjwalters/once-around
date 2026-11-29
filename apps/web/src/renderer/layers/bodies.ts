@@ -16,6 +16,7 @@ import { moonVertexShader, moonFragmentShader, texturedPlanetVertexShader, textu
 import { readPositionFromBuffer } from "../utils/coordinates";
 import { calculateLabelOffsetInPlace } from "../utils/labels";
 import { smoothstep } from "../utils/math";
+import { BODY_RADII_KM, distanceFromAngularDiameter, sunDirectionFromBodyInto } from "../utils/phase-lighting";
 import { createGlowSpriteMaterial, createTexturedPlanetMaterial } from "../utils/materials";
 import type { LabelManager } from "../label-manager";
 import { LABEL_PRIORITY } from "../label-manager";
@@ -536,9 +537,17 @@ export function createBodiesLayer(
         // Fade opacity during sprite-to-disk transition
         planetMaterials[i].uniforms.opacity.value = diskBlend;
 
-        // Phase lighting
-        const sunDirFromPlanet = new THREE.Vector3().subVectors(sunPos, planetPos).normalize();
-        planetMaterials[i].uniforms.sunDirection.value.copy(sunDirFromPlanet);
+        // Phase lighting. As for the Moon above, the Sun and the planet share
+        // one sky sphere here, so each is put at its real distance first
+        // (recovered from its angular diameter); otherwise Venus and Mercury
+        // never show a crescent or a full disk.
+        sunDirectionFromBodyInto(
+          planetMaterials[i].uniforms.sunDirection.value,
+          sunPos,
+          distanceFromAngularDiameter(BODY_RADII_KM[0], sunAngDiam),
+          planetPos,
+          distanceFromAngularDiameter(BODY_RADII_KM[bodyIdx], angDiam)
+        );
       } else {
         planetMeshes[i].visible = false;
       }
