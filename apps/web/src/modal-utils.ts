@@ -20,7 +20,7 @@ export function hideModal(modal: HTMLElement | null): void {
  * Set up standard close behavior for a modal:
  * - Close button click
  * - Click outside modal content (on backdrop)
- * - Optionally close on Escape key
+ * - Escape key (unless `closeOnEscape` is false)
  */
 export function setupModalClose(
   modal: HTMLElement | null,
@@ -44,7 +44,7 @@ export function setupModalClose(
   });
 
   // Close on Escape key
-  if (options.closeOnEscape) {
+  if (options.closeOnEscape !== false) {
     window.addEventListener("keydown", (e) => {
       if (e.key === "Escape" && !modal.classList.contains("hidden")) {
         hideModal(modal);
