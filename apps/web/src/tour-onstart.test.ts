@@ -66,9 +66,10 @@ describe("tour onTourStart callback", () => {
 
     engine.play(tour);
 
-    // The view-mode lock path is skipped (no viewMode), so onViewModeChange
-    // would never fire — but onTourStart must still run to drop the lock.
-    expect(setViewModeLocked).not.toHaveBeenCalled();
+    // A geocentric user's mode does not change (no viewMode means the tour
+    // locks geocentric), so onViewModeChange never fires — but onTourStart
+    // must still run to drop the lock.
+    expect(setViewModeLocked).toHaveBeenCalledWith("geocentric");
     expect(onTourStart).toHaveBeenCalledTimes(1);
   });
 

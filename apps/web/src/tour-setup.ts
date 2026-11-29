@@ -96,6 +96,12 @@ export interface TourSetupDependencies {
    * so the horizon, ground and camera aim match the tour's time.
    */
   onTimeChange?: (date: Date) => void;
+  /**
+   * Invoked once when a tour ends (finished or stopped). The tour leaves the
+   * clock at its own time; the host persists it so the share URL and saved
+   * settings describe the scene the tour's camera and location belong to.
+   */
+  onTourEnd?: () => void;
 }
 
 export interface TourSetupResult {
@@ -118,7 +124,12 @@ export function setupTourSystem(deps: TourSetupDependencies): TourSetupResult {
     getMagnitude,
     onTourStart,
     onTimeChange,
+    onTourEnd,
   } = deps;
+
+  // Whether a tour has started and not yet ended (stop() can also be called
+  // with no tour running, which must not count as a tour ending).
+  let tourRunning = false;
 
   // Throttle expensive engine work during animated transitions to ~15Hz. The
   // camera slerp runs independently at full frame rate (see tour.ts update()).
@@ -174,6 +185,13 @@ export function setupTourSystem(deps: TourSetupDependencies): TourSetupResult {
     if (sunMoonSep !== null) {
       renderer.updateEclipse(sunMoonSep);
     }
+  }
+
+  // Cached like the datetime input: written about ten times a second.
+  let cachedProgressEl: HTMLElement | null = null;
+  function getProgressEl(): HTMLElement | null {
+    if (!cachedProgressEl) cachedProgressEl = document.getElementById("tour-progress");
+    return cachedProgressEl;
   }
 
   // Update tour UI based on state
@@ -284,11 +302,25 @@ export function setupTourSystem(deps: TourSetupDependencies): TourSetupResult {
       return getDefaultLocation();
     },
     onTourStart: () => {
+      tourRunning = true;
       onTourStart?.();
     },
     onStateChange: (state: TourPlaybackState) => {
       updateTourUI(state);
-      if (state.status === 'idle') controls.clearTrackedTarget();
+      if (state.status === 'idle') {
+        controls.clearTrackedTarget();
+        if (tourRunning) {
+          tourRunning = false;
+          // A tour stopped mid-transition leaves the clock between keyframes.
+          writeDatetimeInput(getCurrentDate());
+          onTourEnd?.();
+        }
+      }
+    },
+    onProgress: (overallProgress: number) => {
+      // DOM only: the bar must not request a render.
+      const el = getProgressEl();
+      if (el) el.style.width = `${overallProgress * 100}%`;
     },
     onTourComplete: () => {
       console.log("Tour complete");

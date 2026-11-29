@@ -227,6 +227,13 @@ async function main(): Promise<void> {
       currentDate = date;
       viewModeManagerRef?.updateTopocentricParamsForTime(date);
     },
+    // A tour's camera and location already reach the URL and saved settings;
+    // persist the time it ended on too, so a reload or shared link shows the
+    // same scene instead of the tour's pointing at the pre-tour time.
+    onTourEnd: () => {
+      settingsSaver.save({ datetime: currentDate.toISOString() });
+      updateUrlState({ t: currentDate.toISOString() });
+    },
   });
 
   // Add listeners for user interactions that should pause tour
