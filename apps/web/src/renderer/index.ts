@@ -83,6 +83,8 @@ export interface SkyRenderer {
   updateJWST(fov: number, sunPosition: THREE.Vector3, moonPosition: THREE.Vector3, currentDate: Date): void;
   /** Get Earth's position in JWST mode (for search). Returns null if not in JWST mode. */
   getEarthPositionJWST(): { x: number; y: number; z: number } | null;
+  /** Get the Moon's position as drawn in JWST mode (for search). Returns null if not in JWST mode. */
+  getMoonPositionJWST(): { x: number; y: number; z: number } | null;
   getSunPosition(): THREE.Vector3;
   getMoonPosition(): THREE.Vector3;
   /** Copy the current Sun position into `out` (allocation-free hot-path read). */
@@ -484,6 +486,12 @@ export function createRenderer(
     return earthLayer.isOccluded(position);
   }
 
+  function getMoonPositionJWST(): { x: number; y: number; z: number } | null {
+    if (!jwstModeEnabled) return null;
+    const pos = jwstLayer.getMoonPosition();
+    return pos ? { x: pos.x, y: pos.y, z: pos.z } : null;
+  }
+
   function getEarthPositionJWST(): { x: number; y: number; z: number } | null {
     if (!jwstModeEnabled) return null;
     const pos = jwstLayer.getEarthPosition();
@@ -604,6 +612,7 @@ export function createRenderer(
     setJWSTMode,
     updateJWST,
     getEarthPositionJWST,
+    getMoonPositionJWST,
     getSunPosition,
     getMoonPosition,
     copySunPositionInto,

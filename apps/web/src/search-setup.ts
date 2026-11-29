@@ -49,6 +49,7 @@ export interface SearchSetupDependencies {
   };
   getBodyPositions: () => BodyPositions;
   getEarthPositionJWST: () => { x: number; y: number; z: number } | null;
+  getMoonPositionJWST: () => { x: number; y: number; z: number } | null;
   getViewMode: () => string;
   satellitesLoadedPromise: Promise<void>;
 }
@@ -65,6 +66,7 @@ export function setupSearch(deps: SearchSetupDependencies): SearchSetupResult {
     controls,
     getBodyPositions,
     getEarthPositionJWST,
+    getMoonPositionJWST,
     getViewMode,
     satellitesLoadedPromise,
   } = deps;
@@ -139,14 +141,9 @@ export function setupSearch(deps: SearchSetupDependencies): SearchSetupResult {
     },
     // JWST mode detection
     isJWSTMode: () => getViewMode() === "jwst",
-    // Moon's geocentric position (for JWST mode offset calculation)
-    getMoonPosition: () => {
-      const pos = getBodyPositions().get("Moon");
-      return pos ? positionToRaDec(pos) : null;
-    },
-    // Sun's geocentric position (for JWST mode offset calculation)
-    getSunPosition: () => {
-      const pos = getBodyPositions().get("Sun");
+    // Moon position as drawn in JWST mode (dynamic lookup)
+    getMoonPositionJWST: () => {
+      const pos = getMoonPositionJWST();
       return pos ? positionToRaDec(pos) : null;
     },
   });
@@ -157,28 +154,20 @@ export function setupSearch(deps: SearchSetupDependencies): SearchSetupResult {
 
   buildIndex().then((index) => {
     searchIndex = index;
-    indexReady = true;
     console.log(`Search index built: ${index.length} items`);
-
-    // Handle pending URL object navigation. If the object is not found yet it may
-    // be a satellite that has not been appended; leave it queued for the retry in
-    // the satellitesLoadedPromise handler below rather than clearing it here.
-    if (pendingUrlObject) {
-      const found = searchUI.navigateToObject(pendingUrlObject);
-      if (found) {
-        console.log(`Navigated to object from URL: ${pendingUrlObject}`);
-        pendingUrlObject = null;
-      }
-    }
 
     // Append satellites once their ephemerides finish loading. Appending (instead
     // of a full buildIndex() rebuild) keeps the session to a single videos.json
-    // request — issue #6.
-    satellitesLoadedPromise.then(() => {
+    // request — issue #6. The catch keeps the handler running if the load chain
+    // rejects, so non-satellite deep links still resolve.
+    satellitesLoadedPromise.catch(() => {}).then(() => {
       searchIndex = [...searchIndex, ...buildSatelliteItems()];
+      indexReady = true;
       console.log(`Search index appended satellites: ${searchIndex.length} items`);
 
-      // Retry a queued URL deep-link (e.g. ?object=ISS) now that satellites exist.
+      // Resolve a queued URL deep-link only now that satellites exist: against
+      // the satellite-less index ?object=ISS fuzzy-matches "Pisces" and
+      // ?object=Hubble the Hubble Deep Field.
       if (pendingUrlObject) {
         const found = searchUI.navigateToObject(pendingUrlObject);
         if (found) {

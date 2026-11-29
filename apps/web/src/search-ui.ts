@@ -27,10 +27,8 @@ export interface SearchUIOptions {
   getPlanetaryMoonPosition?: (name: string) => { ra: number; dec: number } | null;
   // Check if in JWST view mode
   isJWSTMode?: () => boolean;
-  // Get Moon's geocentric position (for JWST mode offset calculation)
-  getMoonPosition?: () => { ra: number; dec: number } | null;
-  // Get Sun's geocentric position (for JWST mode offset calculation)
-  getSunPosition?: () => { ra: number; dec: number } | null;
+  // Moon position as drawn in JWST mode (dynamic lookup)
+  getMoonPositionJWST?: () => { ra: number; dec: number } | null;
 }
 
 export interface SearchUI {
@@ -42,7 +40,7 @@ export interface SearchUI {
  * Create search UI handlers for rendering and keyboard navigation.
  */
 export function createSearchUI(options: SearchUIOptions): SearchUI {
-  const { getSearchIndex, navigateToResult, getPlanetPosition, getSatellitePosition, getISSPosition, getEarthPosition, getPlanetaryMoonPosition, isJWSTMode, getMoonPosition, getSunPosition } = options;
+  const { getSearchIndex, navigateToResult, getPlanetPosition, getSatellitePosition, getISSPosition, getEarthPosition, getPlanetaryMoonPosition, isJWSTMode, getMoonPositionJWST } = options;
 
   // Get DOM elements
   const searchInput = document.getElementById("search") as HTMLInputElement | null;
@@ -87,14 +85,10 @@ export function createSearchUI(options: SearchUIOptions): SearchUI {
   function getUpdatedPosition(result: SearchResult): { ra: number; dec: number } | null {
     let { ra, dec } = result;
 
-    // Special handling for Earth (only searchable in JWST mode)
-    if (result.name === 'Earth' && getEarthPosition) {
-      const pos = getEarthPosition();
-      if (pos) {
-        ra = pos.ra;
-        dec = pos.dec;
-      }
-      return { ra, dec };
+    // Special handling for Earth (only searchable in JWST mode). Outside JWST
+    // mode it has no position: the indexed RA/Dec is only a placeholder.
+    if (isEarthEntry(result) && getEarthPosition) {
+      return getEarthPosition();
     }
 
     // Special handling for near-Earth objects in JWST mode
@@ -102,30 +96,11 @@ export function createSearchUI(options: SearchUIOptions): SearchUI {
     if (isJWSTMode?.() && getEarthPosition) {
       const earthPos = getEarthPosition();
 
-      // Moon: orbits at ~384,000 km, appears within ~15° of Earth from L2
-      if (result.name === 'Moon' && earthPos && getMoonPosition && getSunPosition) {
-        const moonGeo = getMoonPosition();
-        const sunGeo = getSunPosition();
-
-        if (moonGeo && sunGeo) {
-          // Calculate Moon's offset from Sun in geocentric view (tells us lunar phase/position)
-          const moonSunOffsetRA = moonGeo.ra - sunGeo.ra;
-          const moonSunOffsetDec = moonGeo.dec - sunGeo.dec;
-
-          // From L2, the Moon can be up to ~14.4° from Earth
-          // Scale the geocentric offset: max geocentric separation is ~180°, max L2 separation is ~15°
-          const L2_MAX_OFFSET_DEG = 14.4;
-          const scale = L2_MAX_OFFSET_DEG / 180;
-
-          ra = earthPos.ra + moonSunOffsetRA * scale;
-          dec = earthPos.dec + moonSunOffsetDec * scale;
-
-          // Normalize RA to 0-360
-          if (ra < 0) ra += 360;
-          if (ra >= 360) ra -= 360;
-
-          return { ra, dec };
-        }
+      // Moon: orbits at ~384,000 km, appears within ~15° of Earth from L2.
+      // Use the position the JWST layer draws it at rather than recomputing it.
+      if (result.type === 'moon' && result.name === 'Moon' && getMoonPositionJWST) {
+        const moonPos = getMoonPositionJWST();
+        if (moonPos) return moonPos;
       }
 
       // Earth-orbiting satellites (ISS, Hubble, etc.): orbit at ~400-600 km altitude
@@ -136,8 +111,14 @@ export function createSearchUI(options: SearchUIOptions): SearchUI {
       }
     }
 
-    // For planets and minor bodies, get current position (they move with time)
-    if (result.type === 'planet' || result.type === 'minor_body') {
+    // For planets, minor bodies, comets and Earth's Moon, get current position
+    // (they move with time; the indexed RA/Dec is from when the index was built)
+    if (
+      result.type === 'planet' ||
+      result.type === 'minor_body' ||
+      result.type === 'comet' ||
+      (result.type === 'moon' && result.name === 'Moon')
+    ) {
       const pos = getPlanetPosition(result.name);
       if (pos) {
         ra = pos.ra;
@@ -191,12 +172,31 @@ export function createSearchUI(options: SearchUIOptions): SearchUI {
     return { ra, dec };
   }
 
+  function isEarthEntry(item: SearchItem): boolean {
+    return item.name === 'Earth' && item.type === 'planet';
+  }
+
+  // Earth is only a sky object in JWST mode; elsewhere it is left out of the results.
+  function searchVisible(query: string, limit: number): SearchResult[] {
+    if (!getEarthPosition || getEarthPosition() !== null) {
+      return search(query, getSearchIndex(), limit);
+    }
+    return search(query, getSearchIndex(), limit + 1)
+      .filter((result) => !isEarthEntry(result))
+      .slice(0, limit);
+  }
+
+  function unavailableMessage(result: SearchResult): string {
+    if (isEarthEntry(result)) return 'Earth is only visible in the JWST view';
+    return `${result.name} position unavailable - ephemeris data doesn't cover current date`;
+  }
+
   function handleNavigateToResult(result: SearchResult): void {
     const position = getUpdatedPosition(result);
 
     if (position === null) {
-      // Satellite position unavailable - show toast and don't navigate
-      showToast(`${result.name} position unavailable - ephemeris data doesn't cover current date`);
+      // Position unavailable (satellite, or Earth outside JWST) - show toast and don't navigate
+      showToast(unavailableMessage(result));
       hideResults();
       if (searchInput) {
         searchInput.value = '';
@@ -221,8 +221,7 @@ export function createSearchUI(options: SearchUIOptions): SearchUI {
    * Also populates the search box with the object name for visual feedback.
    */
   function navigateToObjectByName(objectName: string): boolean {
-    const index = getSearchIndex();
-    const results = search(objectName, index, 1);
+    const results = searchVisible(objectName, 1);
 
     if (results.length > 0) {
       const result = results[0];
@@ -230,7 +229,7 @@ export function createSearchUI(options: SearchUIOptions): SearchUI {
 
       if (position === null) {
         // Satellite position unavailable
-        showToast(`${result.name} position unavailable - ephemeris data doesn't cover current date`);
+        showToast(unavailableMessage(result));
         return false;
       }
 
@@ -258,7 +257,7 @@ export function createSearchUI(options: SearchUIOptions): SearchUI {
         return;
       }
 
-      currentResults = search(query, getSearchIndex(), 8);
+      currentResults = searchVisible(query, 8);
       selectedIndex = currentResults.length > 0 ? 0 : -1;
       renderResults();
     });
@@ -286,7 +285,7 @@ export function createSearchUI(options: SearchUIOptions): SearchUI {
             // Otherwise, search for current input and navigate to first result
             const query = searchInput.value.trim();
             if (query.length > 0) {
-              const results = search(query, getSearchIndex(), 1);
+              const results = searchVisible(query, 1);
               if (results.length > 0) {
                 handleNavigateToResult(results[0]);
               }
