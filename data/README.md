@@ -30,7 +30,7 @@ Every entry is one of:
 | [`video_placements.json`](video_placements.json) | bootstrap intermediate (frozen) | stage 1 — `scripts/create_placement_data.js` | stage 2 — `scripts/create_final_placements.js` only |
 | [`ephemeris.json`](ephemeris.json) | bootstrap intermediate (frozen) | `scripts/fetch_ephemeris.js` | stage 2 — `scripts/create_final_placements.js` only |
 | [`catalog.csv`](catalog.csv) | generated-and-tracked (review artifact) | `scripts/generate_table.js` | nothing — human reading only |
-| `subtitles/` (277 × `<videoId>.en.vtt`) | generated-and-tracked | `scripts/get_transcripts.sh` (via `yt-dlp`) | `scripts/generate_table.js`, when building `catalog.csv` |
+| `subtitles/` (282 × `<videoId>.en.vtt`) | generated-and-tracked | `scripts/get_transcripts.sh` (via `yt-dlp`) | `scripts/generate_table.js`, when building `catalog.csv` |
 | [`channel-sync-2026-09-22.md`](channel-sync-2026-09-22.md) | hand-maintained source (sync provenance record) | written by hand during the 2026-09-22 channel sync (#116) | nothing — human reading only (linked from `scripts/README.md`) |
 | [`channel-sync-2026-11-28.md`](channel-sync-2026-11-28.md) | hand-maintained source (sync provenance record) | written by hand during the 2026-11-28 channel sync | nothing — human reading only (linked from `README.md` and `scripts/README.md`) |
 | `stars/bsc5.dat` | hand-maintained source (raw third-party catalog) | downloaded once from Harvard TDC (see the header comment in `scripts/preprocess_stars/src/main.rs`) | `scripts/preprocess_stars` — the only input file it opens |

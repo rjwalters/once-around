@@ -15,6 +15,10 @@ position: the Sun and Moon retain the engine's approximate aberration correction
   and use GMST plus east-positive longitude. Lunar parallax is calculated in that
   frame and converted back before writing the render buffer. Satellite ICRF/J2000
   vectors use the same boundary before subtracting the observer's position.
+  Both observer corrections apply only while `set_observer_parallax(true)`
+  (Topocentric view); otherwise the Moon and satellites keep their geocentric
+  directions. The default is on, so goldens, pass prediction and rise/set are
+  unaffected.
 - The camera's east/north/up vectors, ground/cardinal labels, horizon culling,
   scintillation and Earth orientation use the inverse rotation, so the entire
   fixed sky map has the correct observed orientation. The standalone Sun/Moon
