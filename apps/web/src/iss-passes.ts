@@ -190,6 +190,17 @@ export function isApproximatePass(
 }
 
 /**
+ * The instant "Jump to Pass" should set the clock to: the pass's rise, rounded
+ * up to a whole second (the finest the time input holds).
+ *
+ * Up, never down: `riseTime` is the first instant the ISS is visible, so any
+ * earlier time, even the start of the same minute, shows a sky without it.
+ */
+export function passJumpTime(pass: ISSPass): Date {
+  return new Date(Math.ceil(pass.riseTime.getTime() / 1000) * 1000);
+}
+
+/**
  * Convert the flat `find_passes` buffer into `ISSPass[]`.
  * Shared by the synchronous path and the Web Worker path.
  */

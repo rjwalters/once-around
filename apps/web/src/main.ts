@@ -1,6 +1,6 @@
 import "./styles.css";
 import * as THREE from "three";
-import { createEngine, getBodiesPositionBuffer, getMinorBodiesBuffer, getCometsBuffer, loadAllSatelliteEphemerides } from "./engine";
+import { createEngine, getBodiesPositionBuffer, getMinorBodiesBuffer, getCometsBuffer, getSatellitePosition, loadAllSatelliteEphemerides } from "./engine";
 import { createRenderer } from "./renderer";
 import { createCelestialControls } from "./controls";
 import { setupUI, applyTimeToEngine } from "./ui";
@@ -12,7 +12,7 @@ import { createTimeControls, formatDatetimeLocal } from "./time-controls";
 import { createARClock } from "./ar-clock";
 import { setupSimpleModal, setupModalClose } from "./modal-utils";
 import { createViewModeManager, type ViewIndicatorInfo } from "./view-mode";
-import { SATELLITE_HUBBLE } from "./satellites-config";
+import { SATELLITE_HUBBLE, SATELLITE_ISS } from "./satellites-config";
 import type { ViewMode } from "./controls/types";
 import { formatLST } from "./coordinate-utils";
 import { createARModeManager, type ARModeManager } from "./ar-mode";
@@ -29,6 +29,7 @@ import { renderShortcutHelp } from "./keyboard-shortcuts";
 import { setupOrbitFocus } from "./orbit-focus";
 import { readUrlState, createUrlStateUpdater, type UrlState } from "./url-state";
 import { ISSPassesUI } from "./iss-passes-ui";
+import { passJumpTime } from "./iss-passes";
 import { RiseSetUI } from "./rise-set-ui";
 import {
   getBodyPositions,
@@ -385,25 +386,32 @@ async function main(): Promise<void> {
     issPassesUI = new ISSPassesUI({
       containerId: 'iss-passes-section',
       onPassClick: (pass) => {
-        // Jump to the pass rise time
+        // Jump to the pass rise time, to the second: a pass can be shorter
+        // than a minute, and the minute it starts in begins with the ISS
+        // still below the horizon.
         const datetimeInput = document.getElementById("datetime") as HTMLInputElement;
         if (datetimeInput) {
-          // Format date for datetime-local input
-          const d = pass.riseTime;
-          const pad = (n: number) => n.toString().padStart(2, '0');
-          const dateStr = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-          datetimeInput.value = dateStr;
+          datetimeInput.value = formatDatetimeLocal(passJumpTime(pass));
           datetimeInput.dispatchEvent(new Event('change'));
+          // The change handler has recomputed the sky for that instant, so
+          // turn to where the ISS now is (same transform as the search path).
+          const iss = getSatellitePosition(engine, SATELLITE_ISS);
+          if (iss.aboveHorizon) {
+            const { ra, dec } = positionToRaDec({ x: -iss.x, y: iss.z, z: iss.y });
+            controls.animateToRaDec(ra, dec, 1000);
+          }
         }
       },
       minAltitude: 10,
       maxPasses: 10
     });
     issPassesUI.setEngine(engine);
-    // Show if already in topocentric mode (viewModeManager may have been set up by now)
+    // Show if the view is topocentric now. The live mode, not the one the page
+    // loaded with: the user (or an eclipse jump) may have switched while the
+    // ephemerides were still loading, and that switch found no panel to show.
     const currentMode = settings.viewMode ?? 'geocentric';
     const urlViewMode = urlState.view === 'topo' ? 'topocentric' : urlState.view === 'geo' ? 'geocentric' : urlState.view;
-    issPassesUI.setVisible((urlViewMode || currentMode) === 'topocentric');
+    issPassesUI.setVisible((viewModeManagerRef?.getMode() ?? (urlViewMode || currentMode)) === 'topocentric');
   });
 
   // Update currentDate to use initialDate from restoration
