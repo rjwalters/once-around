@@ -1,5 +1,10 @@
 import { describe, it, expect, vi } from "vitest";
-import { createTourEngine, type TourCallbacks, type TourDefinition } from "./tour";
+import {
+  createTourEngine,
+  interpolateStarOverrides,
+  type TourCallbacks,
+  type TourDefinition,
+} from "./tour";
 
 /**
  * Regression tests for the FGS guide-star lock / tour interaction.
@@ -84,5 +89,87 @@ describe("tour onTourStart callback", () => {
     const engine = createTourEngine(makeCallbacks({ onTourStart }));
     engine.play(makeTour({ keyframes: [] }));
     expect(onTourStart).not.toHaveBeenCalled();
+  });
+});
+
+describe("starting a tour over a running one", () => {
+  it("releases the first tour's view-mode lock before the second begins", () => {
+    // Stand-in for the view-mode manager: one lock, restored on unlock.
+    let mode = "geocentric";
+    let locked = false;
+    const setViewModeLocked = vi.fn((next: string) => {
+      const previous = mode;
+      mode = next;
+      locked = true;
+      return previous;
+    });
+    const unlockViewMode = vi.fn((restore: string) => {
+      mode = restore;
+      locked = false;
+    });
+    const engine = createTourEngine(
+      makeCallbacks({
+        setViewModeLocked: setViewModeLocked as TourCallbacks["setViewModeLocked"],
+        unlockViewMode: unlockViewMode as TourCallbacks["unlockViewMode"],
+      })
+    );
+
+    engine.play(makeTour({ id: "locked", viewMode: "topocentric" }));
+    expect(locked).toBe(true);
+    engine.play(makeTour({ id: "free" }));
+    engine.stop();
+
+    expect(locked).toBe(false);
+    expect(mode).toBe("geocentric");
+  });
+
+  it("restores the user's own mode after two view-locked tours in a row", () => {
+    let mode = "hubble";
+    const setViewModeLocked = vi.fn((next: string) => {
+      const previous = mode;
+      mode = next;
+      return previous;
+    });
+    const unlockViewMode = vi.fn((restore: string) => {
+      mode = restore;
+    });
+    const engine = createTourEngine(
+      makeCallbacks({
+        setViewModeLocked: setViewModeLocked as TourCallbacks["setViewModeLocked"],
+        unlockViewMode: unlockViewMode as TourCallbacks["unlockViewMode"],
+      })
+    );
+
+    engine.play(makeTour({ id: "a", viewMode: "topocentric" }));
+    engine.play(makeTour({ id: "b", viewMode: "geocentric" }));
+    engine.stop();
+    expect(mode).toBe("hubble");
+  });
+});
+
+describe("interpolateStarOverrides", () => {
+  const nova = { starHR: -1054, ra: 83.63, dec: 22.01, magnitude: -6, bvColor: -0.1, scale: 6 };
+
+  it("keeps a synthetic star's position, without which it is never drawn", () => {
+    const fadedIn = interpolateStarOverrides([], [nova], 1)[0];
+    expect(fadedIn).toMatchObject({ starHR: -1054, ra: 83.63, dec: 22.01, magnitude: -6 });
+
+    const between = interpolateStarOverrides([{ ...nova, magnitude: 0 }], [nova], 0.5)[0];
+    expect(between).toMatchObject({ ra: 83.63, dec: 22.01, magnitude: -3 });
+
+    const fadingOut = interpolateStarOverrides([nova], [], 0.5)[0];
+    expect(fadingOut).toMatchObject({ ra: 83.63, dec: 22.01 });
+  });
+
+  it("fades a synthetic star in from invisibility, not from Betelgeuse's brightness", () => {
+    const start = interpolateStarOverrides([], [nova], 0)[0];
+    expect(start.magnitude).toBeGreaterThan(8);
+    expect(start.bvColor).toBeCloseTo(-0.1);
+  });
+
+  it("still fades a catalogue star from its own appearance", () => {
+    const start = interpolateStarOverrides([], [{ starHR: 2061, magnitude: -8, bvColor: 0 }], 0)[0];
+    expect(start.magnitude).toBeCloseTo(0.42);
+    expect(start.ra).toBeUndefined();
   });
 });

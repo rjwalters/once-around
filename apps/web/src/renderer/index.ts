@@ -50,7 +50,7 @@ export interface SkyRenderer {
   setGroundPlaneVisible(visible: boolean): void;
   updateGroundPlaneOrientation(latitudeDeg: number, longitudeDeg?: number): void;
   updateGroundPlaneForTime(date: Date): void;
-  setStarOverrides(overrides: Array<{ starHR: number; magnitude?: number; bvColor?: number; scale?: number }>): void;
+  setStarOverrides(overrides: Array<{ starHR: number; ra?: number; dec?: number; magnitude?: number; bvColor?: number; scale?: number }>): void;
   clearStarOverrides(): void;
   setScintillationEnabled(enabled: boolean): void;
   setScintillationIntensity(intensity: number): void;
@@ -309,7 +309,7 @@ export function createRenderer(
     groundLayer.updateForTime(date);
   }
 
-  function setStarOverrides(overrides: Array<{ starHR: number; magnitude?: number; bvColor?: number; scale?: number }>): void {
+  function setStarOverrides(overrides: Array<{ starHR: number; ra?: number; dec?: number; magnitude?: number; bvColor?: number; scale?: number }>): void {
     starsLayer.setOverrides(overrides);
   }
 

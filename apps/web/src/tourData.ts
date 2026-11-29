@@ -10,8 +10,10 @@ import type { TourDefinition } from './tour';
  * 2024 Total Solar Eclipse Tour
  *
  * Watch the April 8, 2024 total solar eclipse from partial phase through totality.
- * Greatest eclipse occurs at 18:17:16 UTC with 4m28s of totality.
- * Viewed from Dallas, Texas (32.78°N, 96.80°W) on the path of totality.
+ * Viewed from Dallas, Texas (32.78°N, 96.80°W) on the path of totality, and
+ * timed for Dallas, not for greatest eclipse (18:17:15 UTC, over Mexico). In
+ * the engine, from Dallas: first contact 17:24:48 UTC, totality 18:41:42 to
+ * 18:44:37 (mid 18:43:09), last contact 20:02:16.
  *
  * Sun position on April 8: RA ~17°, Dec ~7°
  */
@@ -27,7 +29,7 @@ export const ECLIPSE_2024_TOUR: TourDefinition = {
       // Sets observer to Dallas, Texas on the path of totality
       target: 'sun',
       fov: 40,
-      datetime: '2024-04-08T17:32:16Z',
+      datetime: '2024-04-08T17:58:09Z',
       holdDuration: 3000,
       transitionDuration: 1000,
       timeMode: 'instant',
@@ -42,7 +44,7 @@ export const ECLIPSE_2024_TOUR: TourDefinition = {
       // 30 minutes before: partial eclipse underway, zoom in a bit
       target: 'sun',
       fov: 15,
-      datetime: '2024-04-08T17:47:16Z',
+      datetime: '2024-04-08T18:13:09Z',
       holdDuration: 3000,
       transitionDuration: 4000,
       timeMode: 'animate',
@@ -52,7 +54,7 @@ export const ECLIPSE_2024_TOUR: TourDefinition = {
       // 15 minutes before: more coverage
       target: 'sun',
       fov: 8,
-      datetime: '2024-04-08T18:02:16Z',
+      datetime: '2024-04-08T18:28:09Z',
       holdDuration: 2500,
       transitionDuration: 4000,
       timeMode: 'animate',
@@ -62,7 +64,7 @@ export const ECLIPSE_2024_TOUR: TourDefinition = {
       // 5 minutes before: zoomed in, approaching totality
       target: 'sun',
       fov: 4,
-      datetime: '2024-04-08T18:12:16Z',
+      datetime: '2024-04-08T18:38:09Z',
       holdDuration: 2000,
       transitionDuration: 3000,
       timeMode: 'animate',
@@ -72,17 +74,17 @@ export const ECLIPSE_2024_TOUR: TourDefinition = {
       // Maximum eclipse (totality)
       target: 'sun',
       fov: 3,
-      datetime: '2024-04-08T18:17:15Z',
+      datetime: '2024-04-08T18:43:09Z',
       holdDuration: 5000,
       transitionDuration: 3000,
       timeMode: 'animate',
       caption: 'TOTALITY! The solar corona is revealed',
     },
     {
-      // 2 minutes after totality peak
+      // Third contact at Dallas: the end of totality
       target: 'sun',
       fov: 3,
-      datetime: '2024-04-08T18:19:30Z',
+      datetime: '2024-04-08T18:44:37Z',
       holdDuration: 3000,
       transitionDuration: 2000,
       timeMode: 'animate',
@@ -92,7 +94,7 @@ export const ECLIPSE_2024_TOUR: TourDefinition = {
       // 10 minutes after: Moon moving away
       target: 'sun',
       fov: 8,
-      datetime: '2024-04-08T18:27:16Z',
+      datetime: '2024-04-08T18:53:09Z',
       holdDuration: 2500,
       transitionDuration: 3000,
       timeMode: 'animate',
@@ -102,7 +104,7 @@ export const ECLIPSE_2024_TOUR: TourDefinition = {
       // Final view: wide shot, 30 minutes after
       target: 'sun',
       fov: 30,
-      datetime: '2024-04-08T18:47:16Z',
+      datetime: '2024-04-08T19:13:09Z',
       holdDuration: 3000,
       transitionDuration: 4000,
       timeMode: 'animate',
@@ -131,9 +133,9 @@ export const ECLIPSE_2024_TOUR: TourDefinition = {
  * ENGINE TIME-RANGE / EPHEMERIS SCOPING (verified against sky_engine_core):
  *
  *   The 1919 eclipse is fully within the engine's accurate range. From Sobral
- *   the engine reproduces the full sequence: first contact ~13:35 UTC, a
- *   ~9-minute totality centred on 15:13:33 UTC (topocentric Sun-Moon
- *   separation 0.0125° - a clean total eclipse), and last contact ~16:47 UTC.
+ *   the engine reproduces the full sequence: first contact 10:47:23 UTC,
+ *   totality 12:00:36 to 12:04:45 UTC (mid 12:02:40, topocentric Sun-Moon
+ *   separation 0.003° - a clean total eclipse), and last contact 13:29:29 UTC.
  *   The Sun sits in Taurus beside the Hyades (Sun RA ~66.5°, Dec ~+21.7°),
  *   exactly the star field Eddington's team measured, so the relativity
  *   "starlight-bending" moment is visually faithful. Act 2 therefore animates
@@ -212,7 +214,7 @@ export const HISTORICAL_ECLIPSES_TOUR: TourDefinition = {
       // engine reproduces a real total eclipse (see header note).
       target: 'sun',
       fov: 40,
-      datetime: '1919-05-29T13:30:00Z',
+      datetime: '1919-05-29T10:35:00Z',
       holdDuration: 4000,
       transitionDuration: 2000,
       timeMode: 'instant',
@@ -226,7 +228,7 @@ export const HISTORICAL_ECLIPSES_TOUR: TourDefinition = {
     {
       target: 'sun',
       fov: 16,
-      datetime: '1919-05-29T13:50:00Z',
+      datetime: '1919-05-29T10:52:00Z',
       holdDuration: 3000,
       transitionDuration: 4000,
       timeMode: 'animate',
@@ -235,7 +237,7 @@ export const HISTORICAL_ECLIPSES_TOUR: TourDefinition = {
     {
       target: 'sun',
       fov: 8,
-      datetime: '1919-05-29T14:25:00Z',
+      datetime: '1919-05-29T11:24:00Z',
       holdDuration: 3000,
       transitionDuration: 4000,
       timeMode: 'animate',
@@ -244,7 +246,7 @@ export const HISTORICAL_ECLIPSES_TOUR: TourDefinition = {
     {
       target: 'sun',
       fov: 5,
-      datetime: '1919-05-29T15:05:00Z',
+      datetime: '1919-05-29T11:57:00Z',
       holdDuration: 2500,
       transitionDuration: 4000,
       timeMode: 'animate',
@@ -253,7 +255,7 @@ export const HISTORICAL_ECLIPSES_TOUR: TourDefinition = {
     {
       target: 'sun',
       fov: 4,
-      datetime: '1919-05-29T15:13:33Z',
+      datetime: '1919-05-29T12:02:40Z',
       holdDuration: 4000,
       transitionDuration: 3000,
       timeMode: 'animate',
@@ -262,7 +264,7 @@ export const HISTORICAL_ECLIPSES_TOUR: TourDefinition = {
     {
       target: 'sun',
       fov: 13,
-      datetime: '1919-05-29T15:14:20Z',
+      datetime: '1919-05-29T12:03:30Z',
       holdDuration: 5000,
       transitionDuration: 2500,
       timeMode: 'animate',
@@ -271,7 +273,7 @@ export const HISTORICAL_ECLIPSES_TOUR: TourDefinition = {
     {
       target: 'sun',
       fov: 5,
-      datetime: '1919-05-29T15:16:00Z',
+      datetime: '1919-05-29T12:04:45Z',
       holdDuration: 3000,
       transitionDuration: 3000,
       timeMode: 'animate',
@@ -280,7 +282,7 @@ export const HISTORICAL_ECLIPSES_TOUR: TourDefinition = {
     {
       target: 'sun',
       fov: 32,
-      datetime: '1919-05-29T16:20:00Z',
+      datetime: '1919-05-29T13:10:00Z',
       holdDuration: 4000,
       transitionDuration: 4000,
       timeMode: 'animate',

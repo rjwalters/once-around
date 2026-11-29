@@ -9,7 +9,7 @@
  */
 
 import type { SkyEngine } from "./wasm/sky_engine";
-import { SATELLITE_ISS } from "./satellites-config";
+import { PASS_SCAN_STEP_DAYS, SATELLITE_ISS } from "./satellites-config";
 
 /** Direction abbreviations for azimuth */
 const DIRECTIONS = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE",
@@ -73,8 +73,8 @@ function jdToDate(jd: number): Date {
  */
 export const PASS_RECORD_LEN = 7;
 
-/** Coarse scan step used by the pass finder: 10 minutes, in days. */
-export const SCAN_STEP_DAYS = 10 / 1440;
+/** Coarse scan step used by the pass finder, in days. */
+export const SCAN_STEP_DAYS = PASS_SCAN_STEP_DAYS;
 
 /**
  * Determine the [searchStartJD, endJD] window for a pass scan from an engine's

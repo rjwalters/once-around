@@ -357,7 +357,10 @@ function lerpTime(fromDate: Date, toDate: Date, t: number): Date {
  * Interpolate star overrides between two keyframes.
  * Matches stars by HR number and interpolates their properties.
  */
-function interpolateStarOverrides(
+/** Magnitude a synthetic star fades from and to: too faint to draw. */
+const SYNTHETIC_STAR_HIDDEN_MAG = 12;
+
+export function interpolateStarOverrides(
   from: StarOverride[],
   to: StarOverride[],
   t: number
@@ -382,32 +385,42 @@ function interpolateStarOverrides(
     const fromOverride = fromMap.get(starHR);
     const toOverride = toMap.get(starHR);
 
+    // Synthetic stars (negative HR, e.g. a supernova) exist only through their
+    // override, so its position must survive interpolation or nothing is drawn.
+    const ra = toOverride?.ra ?? fromOverride?.ra;
+    const dec = toOverride?.dec ?? fromOverride?.dec;
+    const position = ra !== undefined && dec !== undefined ? { ra, dec } : {};
+    // A catalogue star fades from/to its own appearance (only Betelgeuse is
+    // overridden today); a synthetic one fades from/to invisibility.
+    const synthetic = starHR < 0;
+    const restMag = synthetic ? SYNTHETIC_STAR_HIDDEN_MAG : 0.42;
+
     if (fromOverride && toOverride) {
-      // Both have this star - interpolate
       result.push({
         starHR,
+        ...position,
         magnitude: lerp(fromOverride.magnitude ?? 0, toOverride.magnitude ?? 0, t),
         bvColor: lerp(fromOverride.bvColor ?? 0, toOverride.bvColor ?? 0, t),
         scale: lerp(fromOverride.scale ?? 1, toOverride.scale ?? 1, t),
       });
     } else if (toOverride) {
-      // Only in target - fade in from defaults
-      const defaultMag = 0.42; // Betelgeuse default
-      const defaultBv = 1.85;
+      // Only in target - fade in
+      const restBv = synthetic ? toOverride.bvColor ?? 0 : 1.85;
       result.push({
         starHR,
-        magnitude: lerp(defaultMag, toOverride.magnitude ?? defaultMag, t),
-        bvColor: lerp(defaultBv, toOverride.bvColor ?? defaultBv, t),
+        ...position,
+        magnitude: lerp(restMag, toOverride.magnitude ?? restMag, t),
+        bvColor: lerp(restBv, toOverride.bvColor ?? restBv, t),
         scale: lerp(1, toOverride.scale ?? 1, t),
       });
     } else if (fromOverride) {
-      // Only in source - fade out to defaults
-      const defaultMag = 0.42;
-      const defaultBv = 1.85;
+      // Only in source - fade out
+      const restBv = synthetic ? fromOverride.bvColor ?? 0 : 1.85;
       result.push({
         starHR,
-        magnitude: lerp(fromOverride.magnitude ?? defaultMag, defaultMag, t),
-        bvColor: lerp(fromOverride.bvColor ?? defaultBv, defaultBv, t),
+        ...position,
+        magnitude: lerp(fromOverride.magnitude ?? restMag, restMag, t),
+        bvColor: lerp(fromOverride.bvColor ?? restBv, restBv, t),
         scale: lerp(fromOverride.scale ?? 1, 1, t),
       });
     }
@@ -514,6 +527,11 @@ export function createTourEngine(callbacks: TourCallbacks): TourEngine {
     // before any camera/time changes so a lingering FGS guide-star lock is
     // released up front (most tours carry no viewMode, so the view-mode-change
     // path never runs and would otherwise leave the lock fighting the tour).
+    // Unwind a tour that is still running, so its view-mode lock is released
+    // and the user's own mode restored before this tour takes its snapshot.
+    // Otherwise a tour without a view mode would forget the lock for good.
+    if (status !== 'idle') stop();
+
     callbacks.onTourStart?.(tour);
 
     currentTour = tour;
