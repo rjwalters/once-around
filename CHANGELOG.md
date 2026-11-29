@@ -18,6 +18,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Offline SGP4 cross-check of the committed ISS ephemeris against independent propagation from a pinned TLE (#95)
 - `python-test` CI job for the minor-body generator unit tests, and a `cargo fmt --check` gate after a one-time workspace reformat (#106, #112)
 - `scripts/README.md` and `data/README.md` directory guides, and a CosmicFrontierLabs tooling evaluation (`docs/tooling-evaluation-cosmic-frontier-labs.md`) (#92, #110)
+- Paul Fellows channel sync through 2026-11-28: 15 uploads added to the inventory (378 total) (#174)
+- About box credits Paul Fellows (videos) and Robb Walters (website) (#176)
 
 ### Changed
 - Keyboard help overlay is now driven by a shared shortcut registry, so the `?` overlay and the handlers can't drift apart (#79)
@@ -27,6 +29,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - pnpm pinned via `packageManager` (pnpm 11.18.0, Node ≥ 22.13; CI moves to Node 24), with a committed `allowBuilds` allowlist so fresh installs no longer rewrite `pnpm-workspace.yaml` (#107, #113)
 - Dependency updates are handled by Dependabot (weekly, 14-day cooldown, grouped minor/patch), with `.github/dependabot.yml` rendered from the org-wide policy; this replaces the briefly adopted Renovate config (#114, #130, #131)
 - Removed orphaned scripts and data assets, and reframed the README's `scripts/` lifecycle section (#109)
+- Geocentric, Hubble and JWST views no longer apply the surface observer; only Topocentric does, and the Observer Location block is hidden elsewhere (#177)
+- Next-eclipse jump switches to Topocentric and moves the observer to the point of greatest eclipse (#177)
+- Eclipse catalogue (20 entries) and the four centre lines rewritten from NASA data, with Terrestrial Dynamical Time converted to UTC (#177)
+- ISS pass scan step is 1 minute, from a shared `PASS_SCAN_STEP_DAYS`, so short visible windows are no longer skipped (#178)
+- Tours with no view mode lock Geocentric for their duration and restore the user's mode afterwards (#224)
+- ISS pass "Max" is the true topocentric peak elevation; passes peaking below 10° are no longer listed (#225)
 
 ### Fixed
 - Earth's shadow is modelled as a conical umbra instead of a cylinder, so visible ISS passes are no longer truncated by ~60 s at each end (#93)
@@ -34,6 +42,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - AR mode uses the live observing instant, keeps it current, and reports the GPS fix or location failure (#121)
 - AR waits for a fresh, north-referenced compass reading instead of trusting relative orientation, and handles display rotation (#122)
 - Weekly satellite refreshes now also build and deploy the site; previously they only committed data, and production served ISS coverage that expired at 2026-10-05 00:00 UTC (#141)
+- AR mode could be entered zoomed in with no way to zoom out (#173)
+- Eclipse info banner is dismissible (#169)
+- Browser bug hunt, serious: view-mode lock stuck after starting a second tour, supernova tours not drawing the supernova, eclipse tours missing totality, Hubble-view Earth drawn away from nadir, Moon phase lighting (#178)
+- Browser bug hunt, 39 further issues (#179–#217): time stepping, early years and DST fall-back (#222); share URL deep zoom, playback and `?object=` (#221); view-mode, horizon-toggle and location state (#226); tour pause clock, persisted time and progress bar (#224); search targets for the Moon, comets and satellite deep links (#223); keyboard focus guards, Escape on dialogs, label refresh and deep-sky visibility (#220); video marker labels, tracking and clicks (#219); pass panel, jump-to-pass, navigate-to-path and planet phases (#225); mobile rotation, clipped menu and AR button (#218)
+- Rise/set results invalidated on observer change (#152); observation state synced on next-eclipse jump (#153); Sun vector frame for satellite shadow tests (#154); pass predictions recover after worker failure (#155); incomplete satellite ephemerides rejected (#156); first offline reopen (#157); non-finite Julian dates in satellite interpolation (#160)
 
 ## [0.9.0] - 2026-07-07
 

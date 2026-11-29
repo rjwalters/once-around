@@ -29,8 +29,8 @@ Historical record of implemented features in Once Around the Night Sky.
 ## Core Features
 
 - **Search / Go-to** - Fuzzy matching and autocomplete for stars, planets, constellations, DSOs, satellites. Enter key selects first result.
-- **URL deep linking** - Share specific views with ra, dec, fov, t, mag parameters
-- **Keyboard shortcuts** - L/C/V/O/D/E/N/P, arrows, space, /
+- **URL deep linking** - Share specific views with `ra`, `dec`, `fov`, `t`, `mag`, `lat`, `lon`, `view`, `object` and `tour` parameters
+- **Keyboard shortcuts** - L/C/V/O/D/F/M/H/R/G/E/N/P, arrows, space, `/`, `?` (source of truth: `keyboard-shortcuts.ts`)
 - **Night vision mode** - Red-only color scheme for outdoor observing (toggle with R key)
 
 ---
@@ -120,6 +120,8 @@ Full comet ephemeris system with orbital mechanics for all orbit types.
 | C/2020 F3 NEOWISE | Long-period | Spectacular 2020 comet |
 | C/2023 A3 Tsuchinshan-ATLAS | Long-period | 2024 comet |
 | C/1995 O1 Hale-Bopp | Long-period | Great Comet of 1997 |
+| C/1811 F1 (Great Comet of 1811) | Long-period | Visible to the naked eye for about nine months |
+| C/1965 S1 Ikeya-Seki | Sungrazer | Great sungrazing comet of 1965 |
 
 ### Frontend Features
 
@@ -134,7 +136,7 @@ Full comet ephemeris system with orbital mechanics for all orbit types.
 
 ### Location Selection
 
-- City search with ~100 cities
+- City search via Nominatim (OpenStreetMap) geocoding
 - Manual lat/lon input
 - "Use my location" geolocation
 - Settings persistence and URL params
@@ -155,7 +157,7 @@ Full comet ephemeris system with orbital mechanics for all orbit types.
 
 ## View Mode System
 
-Two distinct viewing perspectives with fundamentally different navigation models.
+Two distinct viewing perspectives with fundamentally different navigation models. Hubble and JWST modes were added later (see Space Telescope Tools). Only Topocentric applies the surface observer; the Observer Location block is hidden in the other three.
 
 ### Geocentric Mode
 
@@ -351,7 +353,7 @@ Simulates fine-guidance-sensor pointing in Hubble/JWST modes.
 
 Location-aware totality path tools in the eclipse banner (`eclipsePaths.ts`, `eclipse-path-map.ts`).
 
-- **Center-line data** for the 2024 (Mexico/US/Canada), 2026 (Spain), 2027 (Egypt), and 2028 (Australia) total eclipses, curated from NASA GSFC/Espenak predictions
+- **Center-line data** for the 2024 (Mexico/US/Canada), 2026 (Spain), 2027 (Egypt), and 2028 (Australia) total eclipses, sampled every four minutes from the NASA GSFC/Espenak path tables (times and centre-line durations on every point)
 - **Inline-SVG mini-map** showing the center line, observer position, and nearest path point
 - **Distance readout** - "You are X km from the center line" (haversine great-circle geometry)
 - **Local circumstances** - inside-path test and local totality duration (chord-factor estimate)
@@ -468,7 +470,7 @@ Refactored from vanilla CSS to Tailwind CSS v4 with modern utility-first styling
   - shadcn/ui compatible CSS variables (HSL colors in `:root`)
   - All migrated styles from inline CSS (~1900 lines)
   - shadcn-inspired component classes (buttons, inputs, modals)
-- **Utility function** (`src/lib/utils.ts`) with `cn()` helper
+- **Utility function** (`src/lib/utils.ts`) with `cn()` helper (since removed)
 - **index.html** cleaned (60KB → 17KB, inline CSS removed)
 - **Build output**: CSS bundle 47KB (8KB gzip)
 
@@ -476,10 +478,10 @@ Refactored from vanilla CSS to Tailwind CSS v4 with modern utility-first styling
 
 | File | Changes |
 |------|---------|
-| `package.json` | Added tailwindcss, @tailwindcss/postcss, autoprefixer, class-variance-authority, clsx, tailwind-merge |
+| `package.json` | Added tailwindcss, @tailwindcss/postcss, autoprefixer, class-variance-authority, clsx, tailwind-merge (clsx and tailwind-merge since removed) |
 | `postcss.config.js` | New - PostCSS configuration |
-| `src/styles.css` | New - All styles (2183 lines) |
-| `src/lib/utils.ts` | New - `cn()` utility function |
+| `src/styles.css` | New - All styles |
+| `src/lib/utils.ts` | New - `cn()` utility function (since removed) |
 | `src/main.ts` | Added CSS import |
 | `index.html` | Removed inline CSS |
 
@@ -544,7 +546,7 @@ Real-time satellite positions with visibility indication.
 - **Tabulated ephemeris** - Pre-computed positions from NASA Horizons API
 - **Cubic spline interpolation** - Smooth position between tabulated points (Catmull-Rom)
 - **Earth shadow calculation** - Conical umbra/penumbra model, plus a continuous 0–1 shadow depth across the penumbra
-- **Topocentric conversion** - ECI to observer-relative coordinates
+- **Topocentric conversion** - ECI to observer-relative coordinates in Topocentric view; other views draw satellites along their geocentric vectors
 - **Horizon culling** - Satellites hidden when below observer's horizon
 - **Cache-busting** - Ephemeris fetch includes timestamp to ensure fresh data
 
@@ -631,7 +633,7 @@ A pass is visible when ALL conditions are met:
 ### Implementation
 
 - **Engine-side scan** - `find_passes` in the WASM engine (`crates/sky_engine/src/lib.rs`) does the whole search; `iss-passes.ts` wraps it
-- **Coarse scan** - 10-minute interval search across ephemeris range
+- **Coarse scan** - 1-minute interval search across the ephemeris range (`PASS_SCAN_STEP_DAYS` in `satellites-config.ts`; a longer step let short visible windows fall between samples)
 - **Edge refinement** - shadow-limited rise/set edges are root-found on the continuous umbra distance; other edges use ~30-second binary search
 - **Sun altitude calculation** - WASM function computes Sun position
 - **Ephemeris range awareness** - Only searches within available data
