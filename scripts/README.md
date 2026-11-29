@@ -172,7 +172,7 @@ Run by hand when the data or fixtures they feed need to change.
 > `--tiered` run (three tier files, written into a directory) and one
 > `--hr-list` run (`constellation-stars.bin` alone, written to an explicit file
 > path). A third, default mode with neither flag writes every parsed star to a
-> single file; that is what produced the tracked `data/stars/bsc5.bin`.
+> single file; that produced `data/stars/bsc5.bin`, since removed as unused.
 >
 > The exact HR id list passed to `--hr-list` is **not recorded anywhere in the
 > repo** — no wrapper script, Makefile, or fixture stores it. It is recoverable,

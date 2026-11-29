@@ -49,7 +49,7 @@ The comparisons below are grounded in these files:
   (fixed 2026-01-17 3-day window) backs the pass-prediction tests so they don't drift with
   the weekly refresh.
 - **Stars** — `crates/sky_engine_core/src/catalog.rs` (`Star { ra, dec, vmag, bv_color, id }`,
-  Bright Star Catalog, 9096 entries in `data/stars/bsc5.bin`) rendered as point sprites with
+  Bright Star Catalog, 9096 entries, served as tiered binaries under `apps/web/public/data/stars/`) rendered as point sprites with
   FOV-based LOD in `apps/web/src/renderer/layers/stars.ts`; colour from a hand-tuned
   piecewise B−V→RGB ramp in `apps/web/src/renderer/utils/colors.ts:70`.
 - **Build target** — `crates/sky_engine` compiles to `wasm32-unknown-unknown` via

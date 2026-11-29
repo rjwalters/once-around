@@ -18,8 +18,6 @@ Every entry is one of:
   catalog-bootstrap chain; not touched by the routine pipeline.
 - **generated-and-tracked** — machine-produced but checked in, either as a
   review artifact or because regenerating it is expensive.
-- **unreferenced — likely orphan** — checked in, but no script, workflow, test,
-  or app code reads it; flagged here rather than deleted (see the notes below).
 
 | Entry | Classification | Owned by | Consumed by |
 |---|---|---|---|
@@ -34,9 +32,6 @@ Every entry is one of:
 | [`channel-sync-2026-09-22.md`](channel-sync-2026-09-22.md) | hand-maintained source (sync provenance record) | written by hand during the 2026-09-22 channel sync (#116) | nothing — human reading only (linked from `scripts/README.md`) |
 | [`channel-sync-2026-11-28.md`](channel-sync-2026-11-28.md) | hand-maintained source (sync provenance record) | written by hand during the 2026-11-28 channel sync | nothing — human reading only (linked from `README.md` and `scripts/README.md`) |
 | `stars/bsc5.dat` | hand-maintained source (raw third-party catalog) | downloaded once from Harvard TDC (see the header comment in `scripts/preprocess_stars/src/main.rs`) | `scripts/preprocess_stars` — the only input file it opens |
-| `stars/bsc5.bin` | generated-and-tracked | `scripts/preprocess_stars` in its default (no-flag) single-file mode | nothing — superseded by the tiered binaries under `apps/web/public/data/stars/` |
-| `stars/hip_hr_xref.dat` | **unreferenced — likely orphan**, see below | nothing | nothing |
-| `hubble_ephemeris.bin` | **unreferenced — likely orphan**, see below | nothing | nothing |
 
 ### Two distinct catalog files
 
@@ -63,48 +58,25 @@ Those four served binaries come from **two separate runs** of the same tool:
 - a `--hr-list` run, which writes only `constellation-stars.bin`, filtered to
   the HR ids given on the command line.
 
-`bsc5.bin` in this directory is neither of those: it is the output of the
-default no-flag mode (every parsed star in one file), an older conversion kept
-alongside the raw `.dat` and no longer consumed by anything. See
-[`scripts/README.md`](../scripts/README.md) for the exact invocations.
+The tool's default no-flag mode (every parsed star in one file) once produced
+a tracked `stars/bsc5.bin` here; nothing consumed it and it has been removed.
+See [`scripts/README.md`](../scripts/README.md) for the exact invocations.
 
-### `stars/hip_hr_xref.dat` appears orphaned
+### Removed orphans
 
-**Nothing references `data/stars/hip_hr_xref.dat`** — not
-`scripts/preprocess_stars` (which takes one input path and never opens a second
-file), not the web app, not the Rust crates. It arrived in commit `c021153`
-("Fix constellation rendering by using BSC catalog with HR numbers"), the same
-commit that deleted `apps/web/public/data/stars/hipparcos.bin` and moved
-constellation rendering onto BSC HR numbers. Once the Hipparcos path was
-abandoned, the HR↔HIP cross-reference it had been added to support had no
-remaining consumer.
-
-As with `hubble_ephemeris.bin` below, this file is flagged here rather than
-deleted, because this README was added as a docs-only change. Removing it is a
-reasonable follow-up in its own PR.
-
-### `hubble_ephemeris.bin` appears orphaned
-
-**Nothing references `data/hubble_ephemeris.bin`.** The live app reads
-`apps/web/public/data/hubble_ephemeris.bin` instead — `apps/web/src/satellites-config.ts:31`
-declares `ephemerisUrl: "/data/hubble_ephemeris.bin"`, and that URL resolves
-against `apps/web/public/`, not the repo root. The weekly refresh workflow
-([`refresh-satellite-ephemeris.yml`](../.github/workflows/refresh-satellite-ephemeris.yml))
-likewise writes and commits only the `apps/web/public/data/` copies.
-
-The likely origin is that `scripts/generate_satellite_ephemeris.py` **defaults**
-to `--output data/<satellite>_ephemeris.bin` (repo root), so an early by-hand
-run without an explicit `--output` left this 1.3 MB file behind before the
-app-served copy under `apps/web/public/data/` existed.
-
-This file is documented here rather than deleted — this README was added as a
-docs-only change. Removing it (and/or changing the script's default output path)
-is a good follow-up, but belongs in its own PR with its own review.
+Three files that nothing read were removed in November 2026 and remain in git
+history: `stars/hip_hr_xref.dat` (an HR↔HIP cross-reference left over from the
+abandoned Hipparcos path, added in `c021153`), `stars/bsc5.bin` (above), and a
+root-level `hubble_ephemeris.bin`. The last was a stray by-hand output:
+`scripts/generate_satellite_ephemeris.py` still **defaults** to
+`--output data/<satellite>_ephemeris.bin`, while the app and the weekly refresh
+workflow use the copies under `apps/web/public/data/`. Pass `--output`
+explicitly, or a new stray file will appear here.
 
 ## Files that look like they belong here but don't
 
-Two other ephemeris binaries live outside `data/` and are easy to conflate with
-the entry above:
+Two ephemeris binaries live outside `data/` and are easy to mistake for files
+that belong here:
 
 - `apps/web/public/data/iss_ephemeris.bin` — the **live** ISS ephemeris the app
   fetches; refreshed and redeployed weekly by CI.
