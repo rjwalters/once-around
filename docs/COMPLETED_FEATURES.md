@@ -353,7 +353,7 @@ Simulates fine-guidance-sensor pointing in Hubble/JWST modes.
 
 Location-aware totality path tools in the eclipse banner (`eclipsePaths.ts`, `eclipse-path-map.ts`).
 
-- **Center-line data** for the 2024 (Mexico/US/Canada), 2026 (Spain), 2027 (Egypt), and 2028 (Australia) total eclipses, sampled every four minutes from the NASA GSFC/Espenak path tables (times and centre-line durations on every point)
+- **Center-line data** for the 2024 (Mexico/US/Canada), 2026 (Spain), 2027 (Egypt), and 2028 (Australia) total eclipses, sampled every four minutes from the NASA GSFC/Espenak path tables (centre-line durations on every point; times on every point except the sunrise/sunset limit endpoints)
 - **Inline-SVG mini-map** showing the center line, observer position, and nearest path point
 - **Distance readout** - "You are X km from the center line" (haversine great-circle geometry)
 - **Local circumstances** - inside-path test and local totality duration (chord-factor estimate)
