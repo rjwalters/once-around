@@ -56,7 +56,8 @@ const ARC_GAP = 0.08; // radians (~4.5 degrees) gap between pie slices
 // Match video object names to body names for moving objects
 // Returns the body name if matched, null otherwise
 export function matchVideoToBody(objectName: string): string | null {
-  const lowerName = objectName.toLowerCase();
+  // Catalog names may carry a category prefix ("Asteroid Bennu").
+  const lowerName = objectName.toLowerCase().replace(/^asteroid\s+/, "");
 
   // Exact matches (case-insensitive)
   // Planets
@@ -74,6 +75,7 @@ export function matchVideoToBody(objectName: string): string | null {
     eris: "Eris",
     makemake: "Makemake",
     haumea: "Haumea",
+    huamea: "Haumea", // catalog spelling, mirrors the video title
     sedna: "Sedna",
     quaoar: "Quaoar",
     gonggong: "Gonggong",
@@ -314,10 +316,13 @@ function calculateGroupedLabelPosition(
   const thetaStart = sliceIndex * (arcLength + ARC_GAP);
   const arcCenter = thetaStart + arcLength / 2;
 
-  // Direction from marker center toward arc center (on tangent plane)
+  // Direction from marker center toward arc center (on tangent plane). The
+  // arcs are drawn by meshes oriented with lookAt(0,0,0), whose local +X is
+  // -east and local +Y is +north, so the slice at angle c lies along
+  // -east*cos(c) + north*sin(c).
   out.copy(markerPosition)
-    .addScaledVector(east, Math.cos(arcCenter) * labelOffset)
-    .addScaledVector(north, -Math.sin(arcCenter) * labelOffset);
+    .addScaledVector(east, -Math.cos(arcCenter) * labelOffset)
+    .addScaledVector(north, Math.sin(arcCenter) * labelOffset);
   return out.normalize().multiplyScalar(markerPosition.length());
 }
 
@@ -445,7 +450,14 @@ export interface VideoMarkersLayer {
   labels: Map<string, THREE.Sprite>;
   setVisible(visible: boolean): void;
   setLabelsVisible(visible: boolean): void;
-  getVideoAtPosition(raycaster: THREE.Raycaster): VideoPlacement | null;
+  /**
+   * Find the marker under the ray. Markers whose position `isOccluded` reports
+   * as hidden (e.g. behind the Earth in Hubble view) are not clickable.
+   */
+  getVideoAtPosition(
+    raycaster: THREE.Raycaster,
+    isOccluded?: (position: THREE.Vector3) => boolean
+  ): VideoPlacement | null;
   updateMovingPositions(bodyPositions: BodyPositions): void;
   /** Update occlusion visibility based on a checker function */
   updateOcclusion(isOccluded: (position: THREE.Vector3) => boolean): void;
@@ -700,16 +712,22 @@ export function createVideoMarkersLayer(
   // reuse the same mesh objects and only mutate their transforms), so it is
   // snapshotted once at the end of population above instead of rebuilt on every
   // pointer move / click.
-  function getVideoAtPosition(raycaster: THREE.Raycaster): VideoPlacement | null {
+  function getVideoAtPosition(
+    raycaster: THREE.Raycaster,
+    isOccluded?: (position: THREE.Vector3) => boolean
+  ): VideoPlacement | null {
     const intersects = raycaster.intersectObjects(markerMeshes);
 
-    if (intersects.length > 0) {
-      const videoId = intersects[0].object.userData.videoId;
+    for (const hit of intersects) {
+      // A marker the user cannot see (its ring and label are hidden) must not
+      // be clickable either.
+      if (isOccluded?.(hit.object.position)) continue;
+      const videoId = hit.object.userData.videoId;
       const video = videoDataMap.get(videoId);
       if (!video) return null;
       // Clicks must navigate to the moving marker, not its catalog epoch.
       if (video.moving && matchVideoToBody(video.object)) {
-        return { ...video, ...positionToRaDec(intersects[0].object.position) };
+        return { ...video, ...positionToRaDec(hit.object.position) };
       }
       return video;
     }

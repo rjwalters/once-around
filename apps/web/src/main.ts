@@ -1103,6 +1103,7 @@ async function main(): Promise<void> {
     videoMarkers,
     onVideoClick: (video) => videoPopup.show(video),
     lookAtRaDec: (ra, dec) => controls.lookAtRaDec(ra, dec),
+    isOccluded: renderer.isOccludedByEarth,
   });
 
   // Handle window resize
