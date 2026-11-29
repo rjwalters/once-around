@@ -41,12 +41,6 @@ export interface EclipseHandlerOptions {
    * switches to Topocentric view here.
    */
   enterSurfaceView?: () => void;
-  /**
-   * Whether the Sun is above the horizon for the current observer and time.
-   * When it is not, the jump moves the observer to the point of greatest
-   * eclipse, since the eclipse cannot be seen from where they are.
-   */
-  isSunUp?: () => boolean;
 }
 
 /**
@@ -150,7 +144,6 @@ export function createEclipseHandler(options: EclipseHandlerOptions): () => void
     getObserverLocation,
     setObserverLocation,
     enterSurfaceView,
-    isSunUp,
   } = options;
 
   // The path currently shown in the banner, used by the navigate button.
@@ -210,17 +203,14 @@ export function createEclipseHandler(options: EclipseHandlerOptions): () => void
       enterSurfaceView?.();
       setObservationTime(eclipseDate);
 
-      // If the Sun is down at the observer's site there is nothing to see
-      // from there: move to the point of greatest eclipse, where the Moon
-      // covers the Sun at exactly this instant. (Read after the time change:
-      // isSunUp must describe the eclipse instant.)
-      if (isSunUp && !isSunUp()) {
-        setObserverLocation({
-          latitude: nextEclipse.lat,
-          longitude: nextEclipse.lon,
-          name: `Greatest eclipse: ${nextEclipse.path}`,
-        });
-      }
+      // Watch from the point of greatest eclipse, where the Moon covers the
+      // Sun at exactly this instant. Anywhere else shows a partial eclipse at
+      // best, or the night side of the Earth.
+      setObserverLocation({
+        latitude: nextEclipse.lat,
+        longitude: nextEclipse.lon,
+        name: `Greatest eclipse: ${nextEclipse.path}`,
+      });
 
       // Body positions at the eclipse instant (for camera + banner readout)
       const bodyPos = getBodyPositions();

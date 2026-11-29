@@ -216,14 +216,10 @@ describe("next-eclipse surface view", () => {
     expect(order).toEqual(["surface", "time"]);
   });
 
-  it("moves the observer to greatest eclipse when the Sun is down at their site", () => {
+  it("moves the observer to the point of greatest eclipse before aiming", () => {
     const order: string[] = [];
     const setObserverLocation = vi.fn((_location: unknown) => order.push("relocate"));
     const { setObservationTime, animateToRaDec, handler } = setup(initial, {
-      isSunUp: () => {
-        order.push("sun-check");
-        return false;
-      },
       setObserverLocation,
     });
     setObservationTime.mockImplementationOnce(() => order.push("time"));
@@ -236,8 +232,7 @@ describe("next-eclipse surface view", () => {
       latitude: eclipse.lat,
       longitude: eclipse.lon,
     });
-    // The Sun is judged at the eclipse instant, and the camera aims after the move.
-    expect(order).toEqual(["time", "sun-check", "relocate", "aim"]);
+    expect(order).toEqual(["time", "relocate", "aim"]);
   });
 
   it("relocates for eclipses that have no path data", () => {
@@ -245,20 +240,19 @@ describe("next-eclipse surface view", () => {
     const eclipse = getNextTotalSolarEclipse(from)!;
     expect(getEclipsePath(eclipse.datetime)).toBeNull();
 
-    const setObserverLocation = vi.fn((_location: unknown) => {});
-    const { state, handler } = setup(from, { isSunUp: () => false, setObserverLocation });
+    const order: string[] = [];
+    const setObserverLocation = vi.fn((_location: unknown) => order.push("relocate"));
+    const { state, setObservationTime, animateToRaDec, handler } = setup(from, {
+      setObserverLocation,
+    });
+    setObservationTime.mockImplementationOnce(() => order.push("time"));
+    animateToRaDec.mockImplementationOnce(() => order.push("aim"));
     state.datetimeInput = "2029-01-01T00:00";
     handler();
     expect(setObserverLocation.mock.calls[0][0]).toMatchObject({
       latitude: eclipse.lat,
       longitude: eclipse.lon,
     });
-  });
-
-  it("keeps the observer's location when the Sun is up there", () => {
-    const setObserverLocation = vi.fn();
-    const { handler } = setup(initial, { isSunUp: () => true, setObserverLocation });
-    handler();
-    expect(setObserverLocation).not.toHaveBeenCalled();
+    expect(order).toEqual(["time", "relocate", "aim"]);
   });
 });
