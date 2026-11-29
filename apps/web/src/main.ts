@@ -12,6 +12,8 @@ import { createTimeControls, formatDatetimeLocal } from "./time-controls";
 import { createARClock } from "./ar-clock";
 import { setupSimpleModal, setupModalClose } from "./modal-utils";
 import { createViewModeManager, type ViewIndicatorInfo } from "./view-mode";
+import { SATELLITE_HUBBLE } from "./satellites-config";
+import type { ViewMode } from "./controls/types";
 import { formatLST } from "./coordinate-utils";
 import { createARModeManager, type ARModeManager } from "./ar-mode";
 import { magneticDeclination } from "./geometry/magnetic-declination";
@@ -143,6 +145,8 @@ async function main(): Promise<void> {
   // View mode manager holder - set later when viewModeManager is created
   let viewModeManagerRef: {
     getMode: () => 'geocentric' | 'topocentric' | 'hubble' | 'jwst';
+    setMode: (mode: 'geocentric' | 'topocentric' | 'hubble' | 'jwst') => void;
+    updateTopocentricParamsForTime: (date: Date) => void;
     lockAndSetMode: (mode: 'geocentric' | 'topocentric' | 'hubble' | 'jwst') => 'geocentric' | 'topocentric' | 'hubble' | 'jwst';
     unlockAndRestoreMode: (mode: 'geocentric' | 'topocentric' | 'hubble' | 'jwst') => void;
     setIndicatorLabel: (info: ViewIndicatorInfo | null) => void;
@@ -158,6 +162,40 @@ async function main(): Promise<void> {
   // Track current date (set later after initialization)
   let currentDate = new Date();
   let arModeManagerRef: ARModeManager | null = null;
+
+  // ---------------------------------------------------------------------------
+  // Observer frame: surface observer vs Earth's centre
+  // ---------------------------------------------------------------------------
+  // Only Topocentric view has an observer standing somewhere on the surface.
+  // Geocentric / Hubble / JWST place the observer at Earth's centre, so the
+  // Moon and satellites must not depend on the observer location there, and
+  // the location controls are hidden. Features that are about a place on the
+  // surface (solar eclipses) switch to Topocentric view rather than bending
+  // this rule.
+  function syncObserverFrame(mode: ViewMode): void {
+    const surface = mode === 'topocentric';
+
+    const locationSection = document.getElementById("location-section");
+    if (locationSection) locationSection.style.display = surface ? '' : 'none';
+
+    // Aboard Hubble, its own marker is not part of the sky.
+    const aboardChanged = renderer.setObserverSatellite(
+      mode === 'hubble' ? SATELLITE_HUBBLE : null
+    );
+
+    if (engine.observer_parallax() !== surface) {
+      engine.set_observer_parallax(surface);
+      engine.recompute();
+    } else if (!aboardChanged) {
+      return;
+    }
+    renderer.updateFromEngine(engine, renderer.camera.fov);
+    const bodyPos = getBodyPositionsFromEngine(engine);
+    videoMarkersRef?.updateMovingPositions(bodyPos);
+    const sunMoonSep = calculateSunMoonSeparation(bodyPos);
+    if (sunMoonSep !== null) renderer.updateEclipse(sunMoonSep);
+    requestRender();
+  }
 
   const { tourEngine, handleTourInterrupt } = setupTourSystem({
     engine,
@@ -182,6 +220,12 @@ async function main(): Promise<void> {
     onTourStart: () => {
       arModeManagerRef?.disable();
       guideStarLockRef?.release();
+    },
+    // Tours drive the engine clock directly; keep the app clock and the
+    // Topocentric sidereal time in step with it.
+    onTimeChange: (date) => {
+      currentDate = date;
+      viewModeManagerRef?.updateTopocentricParamsForTime(date);
     },
   });
 
@@ -310,6 +354,14 @@ async function main(): Promise<void> {
       longitude: settings.observerLongitude,
     }),
     setObserverLocation: (location) => locationManagerRef?.setLocation(location),
+    // A solar eclipse only makes sense for an observer on the surface.
+    enterSurfaceView: () => {
+      // A running tour may hold the view-mode lock; end it first.
+      if (tourEngine.isActive()) tourEngine.stop();
+      if (viewModeManagerRef && viewModeManagerRef.getMode() !== 'topocentric') {
+        viewModeManagerRef.setMode('topocentric');
+      }
+    },
   });
 
   // Update display after restoring settings (pass saved FOV for consistent LOD)
@@ -707,6 +759,7 @@ async function main(): Promise<void> {
     getCurrentDate: () => currentDate,
     onModeChange: (mode) => {
       if (mode !== 'topocentric') arModeManagerRef?.disable();
+      syncObserverFrame(mode);
       // Enable/disable scintillation based on view mode
       // Scintillation only makes sense in topocentric (surface observer) mode
       renderer.setScintillationEnabled(mode === 'topocentric');
@@ -810,6 +863,7 @@ async function main(): Promise<void> {
   const effectiveViewMode = urlState.view
     ? (urlState.view === 'topo' ? 'topocentric' : urlState.view === 'geo' ? 'geocentric' : urlState.view === 'hubble' ? 'hubble' : 'jwst')
     : settings.viewMode;
+  syncObserverFrame(effectiveViewMode);
   if (effectiveViewMode === 'topocentric') {
     if (seeingControl) {
       seeingControl.style.display = 'block';

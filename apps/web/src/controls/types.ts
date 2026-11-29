@@ -40,7 +40,14 @@ export interface CelestialControls {
    */
   isAnimating(): boolean;
   lookAtRaDec(ra: number, dec: number): void;
-  animateToRaDec(ra: number, dec: number, durationMs?: number): void;
+  /**
+   * Animate to an RA/Dec. With `track`, Topocentric view keeps following that
+   * sky position as time or location changes (until the next camera command
+   * or manual move) instead of aiming at the alt/az it had when the move began.
+   */
+  animateToRaDec(ra: number, dec: number, durationMs?: number, track?: boolean): void;
+  /** Stop following a target set by `animateToRaDec(..., track)`. */
+  clearTrackedTarget(): void;
   getCameraState(): CameraState;
   /** Get the current field of view in degrees (avoids building a CameraState object). */
   getFov(): number;

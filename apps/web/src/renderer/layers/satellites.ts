@@ -89,6 +89,8 @@ export interface SatellitesLayer {
   update(engine: SkyEngine, labelsVisible: boolean, fov: number, canvasHeight: number, labelManager?: LabelManager): void;
   /** Set whether satellites layer is enabled */
   setEnabled(enabled: boolean): void;
+  /** Hide one satellite's marker (the observer is aboard it), or null for none. */
+  setObserverSatellite(index: number | null): boolean;
   /** Get position for a specific satellite (for search) */
   getSatellitePosition(index: number, engine: SkyEngine): { x: number; y: number; z: number } | null;
   /** Check if a specific satellite is visible */
@@ -176,6 +178,7 @@ function createSatelliteMesh(
  */
 export function createSatellitesLayer(scene: THREE.Scene, labelsGroup: THREE.Group): SatellitesLayer {
   let enabled = true;
+  let observerSatellite: number | null = null;
 
   // Create state for each satellite
   const satelliteStates: SatelliteState[] = SATELLITES.map(info =>
@@ -184,8 +187,15 @@ export function createSatellitesLayer(scene: THREE.Scene, labelsGroup: THREE.Gro
 
   function update(engine: SkyEngine, labelsVisible: boolean, fov: number, canvasHeight: number, labelManager?: LabelManager): void {
     for (const sat of satelliteStates) {
-      updateSatellite(sat, engine, labelsVisible, enabled, fov, canvasHeight, labelManager);
+      const shown = enabled && sat.info.index !== observerSatellite;
+      updateSatellite(sat, engine, labelsVisible, shown, fov, canvasHeight, labelManager);
     }
+  }
+
+  function setObserverSatellite(index: number | null): boolean {
+    const changed = observerSatellite !== index;
+    observerSatellite = index;
+    return changed;
   }
 
   function setEnabled(value: boolean): void {
@@ -221,6 +231,7 @@ export function createSatellitesLayer(scene: THREE.Scene, labelsGroup: THREE.Gro
     satellites: satelliteStates,
     update,
     setEnabled,
+    setObserverSatellite,
     getSatellitePosition: getSatellitePositionFn,
     isSatelliteVisible,
   };

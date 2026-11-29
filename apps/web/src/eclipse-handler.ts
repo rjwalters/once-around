@@ -35,6 +35,12 @@ export interface EclipseHandlerOptions {
     longitude: number;
     name?: string;
   }) => void;
+  /**
+   * Called before jumping to an eclipse. A solar eclipse is a surface-observer
+   * event (the Moon only covers the Sun from inside the path), so the host
+   * switches to Topocentric view here.
+   */
+  enterSurfaceView?: () => void;
 }
 
 /**
@@ -137,6 +143,7 @@ export function createEclipseHandler(options: EclipseHandlerOptions): () => void
     animateToRaDec,
     getObserverLocation,
     setObserverLocation,
+    enterSurfaceView,
   } = options;
 
   // The path currently shown in the banner, used by the navigate button.
@@ -193,7 +200,17 @@ export function createEclipseHandler(options: EclipseHandlerOptions): () => void
       // topocentric params, overlays, corona, video markers, rise/set,
       // saved timestamp and URL) through the shared update path. It hides
       // the eclipse banner, so the banner is shown below, after this call.
+      enterSurfaceView?.();
       setObservationTime(eclipseDate);
+
+      // Watch from the point of greatest eclipse, where the Moon covers the
+      // Sun at exactly this instant. Anywhere else shows a partial eclipse at
+      // best, or the night side of the Earth.
+      setObserverLocation({
+        latitude: nextEclipse.lat,
+        longitude: nextEclipse.lon,
+        name: `Greatest eclipse: ${nextEclipse.path}`,
+      });
 
       // Body positions at the eclipse instant (for camera + banner readout)
       const bodyPos = getBodyPositions();

@@ -890,6 +890,41 @@ pub fn compute_satellite_position(
     })
 }
 
+/// Compute a satellite's position as seen from Earth's centre.
+///
+/// The direction is the satellite's own geocentric position vector (J2000
+/// axes) and the distance is its geocentric radius. There is no local horizon
+/// at Earth's centre, so `altitude_deg`/`azimuth_deg` are zero and
+/// `above_horizon` is always true; the shadow fields do not depend on the
+/// observer and match [`compute_satellite_position`].
+pub fn compute_satellite_position_geocentric(
+    ephemeris: &SatelliteEphemeris,
+    time: &SkyTime,
+) -> Option<SatellitePosition> {
+    let jd = time.julian_date_tdb();
+    let sat_eci = ephemeris.interpolate(jd)?;
+    let distance_km =
+        (sat_eci.0 * sat_eci.0 + sat_eci.1 * sat_eci.1 + sat_eci.2 * sat_eci.2).sqrt();
+    let direction = CartesianCoord::new(
+        sat_eci.0 / distance_km,
+        sat_eci.1 / distance_km,
+        sat_eci.2 / distance_km,
+    );
+
+    let sun_eci = sun_eci_j2000_km(jd);
+    Some(SatellitePosition {
+        id: ephemeris.id(),
+        direction,
+        distance_km,
+        altitude_deg: 0.0,
+        azimuth_deg: 0.0,
+        illuminated: !is_in_earth_shadow(sat_eci, sun_eci),
+        shadow_depth: earth_shadow_depth(sat_eci, sun_eci),
+        umbra_signed_distance_km: umbra_signed_distance_km(sat_eci, sun_eci),
+        above_horizon: true,
+    })
+}
+
 // ============================================================================
 // Legacy ISS aliases for backwards compatibility
 // ============================================================================

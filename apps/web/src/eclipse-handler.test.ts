@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import * as THREE from "three";
 import { createEclipseHandler, type EclipseHandlerOptions } from "./eclipse-handler";
+import { getNextTotalSolarEclipse } from "./eclipseData";
+import { getEclipsePath } from "./eclipsePaths";
 import type { BodyPositions } from "./body-positions";
 
 /**
@@ -90,7 +92,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function setup(initial: Date) {
+function setup(initial: Date, overrides: Partial<EclipseHandlerOptions> = {}) {
   const state: AppState = {
     datetimeInput: "2026-10-16T12:00",
     currentDate: initial,
@@ -133,6 +135,7 @@ function setup(initial: Date) {
     animateToRaDec,
     getObserverLocation: () => ({ latitude: 40, longitude: -74 }),
     setObserverLocation: () => {},
+    ...overrides,
   };
 
   return { state, setObservationTime, animateToRaDec, handler: createEclipseHandler(options) };
@@ -145,16 +148,16 @@ describe("next-eclipse navigation (#143)", () => {
 
     handler();
 
-    const eclipse = new Date("2027-08-02T10:07:50Z");
+    const eclipse = new Date("2027-08-02T10:06:34Z");
     expect(setObservationTime).toHaveBeenCalledTimes(1);
     expect(setObservationTime.mock.calls[0][0].getTime()).toBe(eclipse.getTime());
     expect(state.currentDate.getTime()).toBe(eclipse.getTime());
-    expect(state.urlT).toBe("2027-08-02T10:07:50.000Z");
-    expect(state.savedDatetime).toBe("2027-08-02T10:07:50.000Z");
+    expect(state.urlT).toBe("2027-08-02T10:06:34.000Z");
+    expect(state.savedDatetime).toBe("2027-08-02T10:06:34.000Z");
     expect(state.riseSetDate.getTime()).toBe(eclipse.getTime());
     // Datetime input (local time, minute precision) moved to the eclipse.
     expect(new Date(state.datetimeInput).getTime()).toBe(
-      new Date(eclipse.getTime() - 50 * 1000).getTime()
+      Math.floor(eclipse.getTime() / 60000) * 60000
     );
   });
 
@@ -184,8 +187,8 @@ describe("next-eclipse navigation (#143)", () => {
     handler();
 
     expect(setObservationTime).toHaveBeenCalledTimes(2);
-    expect(setObservationTime.mock.calls[1][0].toISOString()).toBe("2028-07-22T02:55:36.000Z");
-    expect(state.urlT).toBe("2028-07-22T02:55:36.000Z");
+    expect(setObservationTime.mock.calls[1][0].toISOString()).toBe("2028-07-22T02:55:23.000Z");
+    expect(state.urlT).toBe("2028-07-22T02:55:23.000Z");
     expect(elements.get("eclipse-banner")!.classList.contains("hidden")).toBe(false);
   });
 
@@ -197,5 +200,59 @@ describe("next-eclipse navigation (#143)", () => {
     expect(banner.classList.contains("hidden")).toBe(false);
     elements.get("eclipse-banner-close")!.click();
     expect(banner.classList.contains("hidden")).toBe(true);
+  });
+});
+
+describe("next-eclipse surface view", () => {
+  const initial = new Date("2026-10-16T12:00:00Z");
+
+  it("enters the surface view before the time change", () => {
+    const order: string[] = [];
+    const { setObservationTime, handler } = setup(initial, {
+      enterSurfaceView: () => order.push("surface"),
+    });
+    setObservationTime.mockImplementationOnce(() => order.push("time"));
+    handler();
+    expect(order).toEqual(["surface", "time"]);
+  });
+
+  it("moves the observer to the point of greatest eclipse before aiming", () => {
+    const order: string[] = [];
+    const setObserverLocation = vi.fn((_location: unknown) => order.push("relocate"));
+    const { setObservationTime, animateToRaDec, handler } = setup(initial, {
+      setObserverLocation,
+    });
+    setObservationTime.mockImplementationOnce(() => order.push("time"));
+    animateToRaDec.mockImplementationOnce(() => order.push("aim"));
+    handler();
+
+    const eclipse = getNextTotalSolarEclipse(initial)!;
+    expect(setObserverLocation).toHaveBeenCalledTimes(1);
+    expect(setObserverLocation.mock.calls[0][0]).toMatchObject({
+      latitude: eclipse.lat,
+      longitude: eclipse.lon,
+    });
+    expect(order).toEqual(["time", "relocate", "aim"]);
+  });
+
+  it("relocates for eclipses that have no path data", () => {
+    const from = new Date("2029-01-01T00:00:00Z");
+    const eclipse = getNextTotalSolarEclipse(from)!;
+    expect(getEclipsePath(eclipse.datetime)).toBeNull();
+
+    const order: string[] = [];
+    const setObserverLocation = vi.fn((_location: unknown) => order.push("relocate"));
+    const { state, setObservationTime, animateToRaDec, handler } = setup(from, {
+      setObserverLocation,
+    });
+    setObservationTime.mockImplementationOnce(() => order.push("time"));
+    animateToRaDec.mockImplementationOnce(() => order.push("aim"));
+    state.datetimeInput = "2029-01-01T00:00";
+    handler();
+    expect(setObserverLocation.mock.calls[0][0]).toMatchObject({
+      latitude: eclipse.lat,
+      longitude: eclipse.lon,
+    });
+    expect(order).toEqual(["time", "relocate", "aim"]);
   });
 });

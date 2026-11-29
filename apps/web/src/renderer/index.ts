@@ -65,6 +65,12 @@ export interface SkyRenderer {
   setHorizonCulling(enabled: boolean): void;
   updateHorizonZenith(zenith: THREE.Vector3): void;
   // Hubble mode methods
+  /**
+   * Hide one satellite's marker because the observer is aboard it (null for
+   * none). Returns true if this changed; the caller must then run
+   * updateFromEngine for the marker to appear or disappear.
+   */
+  setObserverSatellite(index: number | null): boolean;
   setHubbleMode(enabled: boolean): void;
   updateEarthPosition(nadirDirection: THREE.Vector3): void;
   updateEarthRotation(date: Date, longitudeDeg: number): void;
@@ -360,6 +366,10 @@ export function createRenderer(
     bodiesLayer.setHorizonCulling(true, zenith);
   }
 
+  function setObserverSatellite(index: number | null): boolean {
+    return satellitesLayer.setObserverSatellite(index);
+  }
+
   function setHubbleMode(enabled: boolean): void {
     hubbleModeEnabled = enabled;
     earthLayer.setVisible(enabled);
@@ -589,6 +599,7 @@ export function createRenderer(
     hasISSData,
     setHorizonCulling,
     updateHorizonZenith,
+    setObserverSatellite,
     setHubbleMode,
     setJWSTMode,
     updateJWST,

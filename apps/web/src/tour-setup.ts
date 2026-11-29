@@ -67,7 +67,8 @@ export interface TourSetupDependencies {
     clearRemoteViewpoint: () => void;
   };
   controls: {
-    animateToRaDec: (ra: number, dec: number, durationMs: number) => void;
+    animateToRaDec: (ra: number, dec: number, durationMs: number, track?: boolean) => void;
+    clearTrackedTarget: () => void;
   };
   getViewModeManager: () => {
     getMode: () => 'geocentric' | 'topocentric' | 'hubble' | 'jwst';
@@ -89,6 +90,12 @@ export interface TourSetupDependencies {
    * camera moves during keyframe dwells.
    */
   onTourStart?: () => void;
+  /**
+   * Invoked whenever the tour applies a new simulation time to the engine.
+   * The host keeps its own clock and the Topocentric sidereal time in step,
+   * so the horizon, ground and camera aim match the tour's time.
+   */
+  onTimeChange?: (date: Date) => void;
 }
 
 export interface TourSetupResult {
@@ -110,6 +117,7 @@ export function setupTourSystem(deps: TourSetupDependencies): TourSetupResult {
     getDefaultLocation,
     getMagnitude,
     onTourStart,
+    onTimeChange,
   } = deps;
 
   // Throttle expensive engine work during animated transitions to ~15Hz. The
@@ -153,6 +161,7 @@ export function setupTourSystem(deps: TourSetupDependencies): TourSetupResult {
     applyTimeToEngine(engine, date);
     engine.recompute();
     renderer.updateFromEngine(engine, renderer.camera.fov);
+    onTimeChange?.(date);
 
     if (force) {
       // Reflect the settled time in the datetime input at transition end.
@@ -210,7 +219,8 @@ export function setupTourSystem(deps: TourSetupDependencies): TourSetupResult {
   // Create tour engine
   const tourEngine = createTourEngine({
     animateToRaDec: (ra, dec, durationMs) => {
-      controls.animateToRaDec(ra, dec, durationMs);
+      // Track: tour keyframes change the time while the camera moves.
+      controls.animateToRaDec(ra, dec, durationMs, true);
     },
     setFov: (fov) => {
       // Camera FOV / projection updates are cheap and stay un-debounced so the
@@ -278,6 +288,7 @@ export function setupTourSystem(deps: TourSetupDependencies): TourSetupResult {
     },
     onStateChange: (state: TourPlaybackState) => {
       updateTourUI(state);
+      if (state.status === 'idle') controls.clearTrackedTarget();
     },
     onTourComplete: () => {
       console.log("Tour complete");
