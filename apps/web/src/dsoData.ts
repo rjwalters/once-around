@@ -420,7 +420,9 @@ export const DSO_DATA: DSO[] = [
 
 /**
  * Get DSOs that should be visible at a given magnitude limit.
- * Uses surface brightness calculation to determine visibility.
+ * Gates on integrated magnitude, so the naked-eye showpieces (M31, M42, M45,
+ * the Magellanic Clouds) appear at the default naked-eye limit. A surface
+ * brightness cut does the opposite: it keeps only tiny telescopic objects.
  */
 export function getVisibleDSOs(magLimit: number): DSO[] {
   return DSO_DATA.filter((dso) => {
@@ -429,13 +431,6 @@ export function getVisibleDSOs(magLimit: number): DSO[] {
       return magLimit >= 4.5;
     }
 
-    // For extended objects, calculate approximate surface brightness
-    // Surface brightness (mag/arcmin²) = mag + 2.5 * log10(area)
-    const areaArcmin2 = Math.PI * (dso.sizeArcmin[0] / 2) * (dso.sizeArcmin[1] / 2);
-    const surfaceBrightness = dso.magnitude + 2.5 * Math.log10(areaArcmin2);
-
-    // Visibility threshold: surface brightness must be brighter than ~4 mag above limit
-    // This is a rough approximation of detectability
-    return surfaceBrightness < magLimit + 4;
+    return dso.magnitude <= magLimit;
   });
 }

@@ -521,6 +521,8 @@ async function main(): Promise<void> {
 
     labelsCheckbox.addEventListener("change", () => {
       renderer.setLabelsVisible(labelsCheckbox.checked);
+      // Per-label visibility is only written by the layer updates
+      renderer.updateFromEngine(engine, renderer.camera.fov);
       settingsSaver.save({ labelsVisible: labelsCheckbox.checked });
       requestRender();
     });
@@ -1117,6 +1119,7 @@ async function main(): Promise<void> {
       if (labelsCheckbox) {
         labelsCheckbox.checked = !labelsCheckbox.checked;
         renderer.setLabelsVisible(labelsCheckbox.checked);
+        renderer.updateFromEngine(engine, renderer.camera.fov);
         settingsSaver.save({ labelsVisible: labelsCheckbox.checked });
         requestRender();
       }

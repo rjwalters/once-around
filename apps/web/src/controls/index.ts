@@ -21,6 +21,7 @@ import {
   horizontalToEquatorial,
 } from "./coordinates";
 import { easeInOutCubic, easeInOutQuad } from "./animation";
+import { isKeyOwnedByControl } from "../keyboard-handler";
 
 // Re-export types for convenience
 export type { CameraState, ViewMode, CelestialControls } from "./types";
@@ -422,6 +423,8 @@ export function createCelestialControls(
 
   function onKeyDown(event: KeyboardEvent): void {
     if (!inputEnabled) return;
+    // Leave the arrows to a focused form control (caret, slider, date segment)
+    if (isKeyOwnedByControl(event.target, event.key)) return;
     let angleX = 0;
     let angleY = 0;
 
