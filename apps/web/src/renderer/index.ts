@@ -5,6 +5,7 @@
  * their updates. This is the entry point for the renderer module.
  */
 
+import { SATELLITE_HUBBLE } from "../satellites-config";
 import * as THREE from "three";
 import type { SkyEngine } from "../wasm/sky_engine";
 import { createRendererContext } from "./context";
@@ -363,6 +364,8 @@ export function createRenderer(
   function setHubbleMode(enabled: boolean): void {
     hubbleModeEnabled = enabled;
     earthLayer.setVisible(enabled);
+    // The observer is aboard Hubble: don't draw its marker on the sky.
+    satellitesLayer.setObserverSatellite(enabled ? SATELLITE_HUBBLE : null);
     // Hide ground when in Hubble mode
     if (enabled) {
       groundLayer.setVisible(false);

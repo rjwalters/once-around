@@ -347,10 +347,13 @@ async function main(): Promise<void> {
     setObserverLocation: (location) => locationManagerRef?.setLocation(location),
     // A solar eclipse only makes sense for an observer on the surface.
     enterSurfaceView: () => {
+      // A running tour may hold the view-mode lock; end it first.
+      if (tourEngine.isActive()) tourEngine.stop();
       if (viewModeManagerRef && viewModeManagerRef.getMode() !== 'topocentric') {
         viewModeManagerRef.setMode('topocentric');
       }
     },
+    isSunUp: () => engine.sun_altitude() > 0,
   });
 
   // Update display after restoring settings (pass saved FOV for consistent LOD)

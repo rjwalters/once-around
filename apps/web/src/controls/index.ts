@@ -820,11 +820,14 @@ export function createCelestialControls(
     const alt = (altAz.altitude * Math.PI) / 180;
     const az = (altAz.azimuth * Math.PI) / 180;
     if (altAzIsAnimating) {
-      let azDiff = (az - altAzAnimStartAz) % (2 * Math.PI);
+      // Unwrap against the previous target, not the start: the target only
+      // moves a little per call, so this never flips the turn direction when
+      // it passes the point opposite the start azimuth.
+      let azDiff = (az - altAzAnimTargetAz) % (2 * Math.PI);
       if (azDiff > Math.PI) azDiff -= 2 * Math.PI;
       if (azDiff < -Math.PI) azDiff += 2 * Math.PI;
       altAzAnimTargetAlt = alt;
-      altAzAnimTargetAz = altAzAnimStartAz + azDiff;
+      altAzAnimTargetAz += azDiff;
     } else {
       topoAltitude = alt;
       topoAzimuth = ((az % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);

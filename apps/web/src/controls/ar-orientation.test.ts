@@ -123,3 +123,45 @@ it("ignores a two-finger touch while navigation is frozen", () => {
   expect(camera.fov).toBe(60);
   controls.dispose();
 });
+
+it("keeps a tracked RA/Dec target in view as the sky turns (tours in Topocentric)", () => {
+  const { camera, controls } = setup(60);
+  const now = vi.spyOn(performance, "now");
+  now.mockReturnValue(0);
+  controls.setViewMode("topocentric");
+  controls.setTopocentricParams(0.6, 0);
+
+  // Aim at RA 90, Dec +20 with tracking, then turn the sky 3 sidereal hours
+  // mid-move and let the move finish.
+  controls.animateToRaDec(90, 20, 1000, true);
+  controls.setTopocentricParams(0.6, Math.PI / 4);
+  now.mockReturnValue(2000);
+  controls.update();
+  const tracked = controls.getRaDec();
+  expect(tracked.ra).toBeCloseTo(90, 3);
+  expect(tracked.dec).toBeCloseTo(20, 3);
+
+  // It keeps following after arriving...
+  controls.setTopocentricParams(0.6, Math.PI / 2);
+  expect(controls.getRaDec().ra).toBeCloseTo(90, 3);
+  expect(controls.getRaDec().dec).toBeCloseTo(20, 3);
+
+  // ...until released, after which the view holds its alt/az instead.
+  controls.clearTrackedTarget();
+  const held = controls.getAltAz()!;
+  controls.setTopocentricParams(0.6, Math.PI);
+  expect(controls.getAltAz()).toEqual(held);
+  expect(Math.abs(controls.getRaDec().ra - 90)).toBeGreaterThan(10);
+
+  // An untracked move aims at the alt/az the target had when it started.
+  controls.animateToRaDec(90, 20, 1000);
+  const aimed = controls.getAltAz();
+  controls.setTopocentricParams(0.6, Math.PI * 1.25);
+  now.mockReturnValue(5000);
+  controls.update();
+  expect(Math.abs(controls.getRaDec().ra - 90)).toBeGreaterThan(10);
+  expect(aimed).not.toBeNull();
+  now.mockRestore();
+  camera.clear();
+  controls.dispose();
+});

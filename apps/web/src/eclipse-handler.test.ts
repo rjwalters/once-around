@@ -1,6 +1,11 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import * as THREE from "three";
-import { createEclipseHandler, type EclipseHandlerOptions } from "./eclipse-handler";
+import {
+  centerLinePointAt,
+  createEclipseHandler,
+  type EclipseHandlerOptions,
+} from "./eclipse-handler";
+import { getEclipsePath, type EclipsePath } from "./eclipsePaths";
 import type { BodyPositions } from "./body-positions";
 
 /**
@@ -90,7 +95,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function setup(initial: Date) {
+function setup(initial: Date, overrides: Partial<EclipseHandlerOptions> = {}) {
   const state: AppState = {
     datetimeInput: "2026-10-16T12:00",
     currentDate: initial,
@@ -133,6 +138,7 @@ function setup(initial: Date) {
     animateToRaDec,
     getObserverLocation: () => ({ latitude: 40, longitude: -74 }),
     setObserverLocation: () => {},
+    ...overrides,
   };
 
   return { state, setObservationTime, animateToRaDec, handler: createEclipseHandler(options) };
@@ -197,5 +203,72 @@ describe("next-eclipse navigation (#143)", () => {
     expect(banner.classList.contains("hidden")).toBe(false);
     elements.get("eclipse-banner-close")!.click();
     expect(banner.classList.contains("hidden")).toBe(true);
+  });
+});
+
+describe("next-eclipse surface view", () => {
+  const initial = new Date("2026-10-16T12:00:00Z");
+
+  it("enters the surface view before the time change", () => {
+    const order: string[] = [];
+    const { setObservationTime, handler } = setup(initial, {
+      enterSurfaceView: () => order.push("surface"),
+    });
+    setObservationTime.mockImplementationOnce(() => order.push("time"));
+    handler();
+    expect(order).toEqual(["surface", "time"]);
+  });
+
+  it("moves the observer onto the path when the Sun is down at their site", () => {
+    const setObserverLocation = vi.fn();
+    const { handler } = setup(initial, { isSunUp: () => false, setObserverLocation });
+    handler();
+
+    const path = getEclipsePath("2027-08-02T10:07:50Z")!;
+    const expected = centerLinePointAt(path, new Date("2027-08-02T10:07:50Z"))!;
+    expect(setObserverLocation).toHaveBeenCalledTimes(1);
+    expect(setObserverLocation.mock.calls[0][0]).toMatchObject({
+      latitude: expected.lat,
+      longitude: expected.lon,
+    });
+  });
+
+  it("keeps the observer's location when the Sun is up there", () => {
+    const setObserverLocation = vi.fn();
+    const { handler } = setup(initial, { isSunUp: () => true, setObserverLocation });
+    handler();
+    expect(setObserverLocation).not.toHaveBeenCalled();
+  });
+});
+
+describe("centerLinePointAt", () => {
+  const path: EclipsePath = {
+    eclipseDatetime: "2027-08-02T10:07:50Z",
+    label: "Test path",
+    pathHalfWidthKm: 100,
+    centerLine: [
+      { lat: 35, lon: -20, timeUtc: "2027-08-02T08:30:00Z" },
+      { lat: 25, lon: 33, timeUtc: "2027-08-02T10:07:00Z" },
+      { lat: 5, lon: 70, timeUtc: "2027-08-02T11:45:00Z" },
+    ],
+  };
+
+  it("picks the point the shadow reaches closest to the given time", () => {
+    const point = centerLinePointAt(path, new Date("2027-08-02T10:07:50Z"));
+    expect(point).toEqual(path.centerLine[1]);
+  });
+
+  it("falls back to the middle of the line when no times are known", () => {
+    const untimed = {
+      ...path,
+      centerLine: path.centerLine.map(({ lat, lon }) => ({ lat, lon })),
+    };
+    expect(centerLinePointAt(untimed, new Date("2027-08-02T10:07:50Z"))).toEqual(
+      untimed.centerLine[1],
+    );
+  });
+
+  it("returns null for an empty line", () => {
+    expect(centerLinePointAt({ ...path, centerLine: [] }, new Date())).toBeNull();
   });
 });
