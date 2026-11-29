@@ -35,6 +35,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - ISS pass scan step is 1 minute, from a shared `PASS_SCAN_STEP_DAYS`, so short visible windows are no longer skipped (#178)
 - Tours with no view mode lock Geocentric for their duration and restore the user's mode afterwards (#224)
 - ISS pass "Max" is the true topocentric peak elevation; passes peaking below 10° are no longer listed (#225)
+- Added an MIT `LICENSE` file and aligned `package.json` with it; README links to oncearound.org; removed three unreferenced data files (`data/stars/hip_hr_xref.dat`, `data/stars/bsc5.bin`, root `data/hubble_ephemeris.bin`)
 
 ### Fixed
 - Earth's shadow is modelled as a conical umbra instead of a cylinder, so visible ISS passes are no longer truncated by ~60 s at each end (#93)

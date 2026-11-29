@@ -3,14 +3,14 @@
 An interactive celestial visualizer for Paul Fellows' excellent [Once Around](https://www.youtube.com/@paulfellows5411) series of astronomy YouTube videos.
 
 <p align="center">
-  <a href="https://once-around.pages.dev">
+  <a href="https://oncearound.org">
     <img src="jupiter.gif" width="500" alt="Jupiter and its Galilean moons in motion">
   </a>
 </p>
 
 ## Live Demo
 
-**[once-around.pages.dev](https://once-around.pages.dev)**
+**[oncearound.org](https://oncearound.org)**
 
 ## Features
 
@@ -212,4 +212,4 @@ pnpm deploy:prod
 
 ## License
 
-MIT
+[MIT](LICENSE). Paul Fellows' videos are linked from YouTube, not redistributed, and remain his.
