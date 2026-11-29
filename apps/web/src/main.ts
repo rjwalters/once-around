@@ -41,6 +41,7 @@ import { setupSearch } from "./search-setup";
 import { createAnimationLoop } from "./animation-loop";
 import { createRenderScheduler } from "./render-scheduler";
 import { createGuideStarLock } from "./guide-star";
+import { showToast } from "./toast";
 
 // Build-time constants injected by Vite
 declare const __BUILD_TIME__: string;
@@ -723,17 +724,24 @@ async function main(): Promise<void> {
     renderer.updateGroundPlaneOrientation(settings.observerLatitude, settings.observerLongitude);
 
     horizonCheckbox.addEventListener("change", () => {
-      const isHubble = viewModeManager?.getMode() === 'hubble';
-      if (isHubble) {
-        // In Hubble mode, toggle Earth visibility
-        renderer.setHubbleMode(horizonCheckbox.checked);
-      } else {
-        // In other modes, toggle ground plane
-        renderer.setGroundPlaneVisible(horizonCheckbox.checked);
-      }
-      settingsSaver.save({ horizonVisible: horizonCheckbox.checked });
-      requestRender();
+      applyHorizonToggle(horizonCheckbox.checked);
     });
+  }
+
+  // The shared checkbox (and the H key) toggles what its label names in the
+  // current mode: Earth in Hubble, the Sun/Earth/Moon layer in JWST, and the
+  // observer's ground plane otherwise. Only the ground choice is persisted.
+  function applyHorizonToggle(checked: boolean): void {
+    const mode = viewModeManager.getMode();
+    if (mode === 'hubble') {
+      renderer.setHubbleMode(checked);
+    } else if (mode === 'jwst') {
+      renderer.setJWSTBodiesVisible(checked);
+    } else {
+      renderer.setGroundPlaneVisible(checked);
+      settingsSaver.save({ horizonVisible: checked });
+    }
+    requestRender();
   }
 
   // ---------------------------------------------------------------------------
@@ -791,7 +799,9 @@ async function main(): Promise<void> {
       requestRender();
     },
     onHorizonChange: (visible) => {
-      if (horizonCheckbox && horizonCheckbox.checked !== visible) {
+      // No "checkbox already matches" shortcut: in Hubble/JWST the checkbox
+      // tracks Earth / Sun-Earth rather than the ground plane.
+      if (horizonCheckbox) {
         horizonCheckbox.checked = visible;
         renderer.setGroundPlaneVisible(visible);
         settingsSaver.save({ horizonVisible: visible });
@@ -808,12 +818,16 @@ async function main(): Promise<void> {
     setTopocentricParams: (latRad, lstRad, jd) => controls.setTopocentricParams(latRad, lstRad, jd),
     animateToAltAz: (alt, az, duration) => controls.animateToAltAz(alt, az, duration),
     // Space telescope mode callbacks
+    // Entering a space mode shows Earth / Sun-Earth, so the shared checkbox
+    // (relabelled "Show Earth" / "Show Sun/Earth") starts checked.
     onHubbleModeChange: (enabled) => {
       renderer.setHubbleMode(enabled);
+      if (enabled && horizonCheckbox) horizonCheckbox.checked = true;
       requestRender();
     },
     onJWSTModeChange: (enabled) => {
       renderer.setJWSTMode(enabled);
+      if (enabled && horizonCheckbox) horizonCheckbox.checked = true;
       requestRender();
     },
     onScintillationChange: (enabled) => {
@@ -1192,14 +1206,7 @@ async function main(): Promise<void> {
     toggleHorizon: () => {
       if (horizonCheckbox) {
         horizonCheckbox.checked = !horizonCheckbox.checked;
-        const isHubble = viewModeManager?.getMode() === 'hubble';
-        if (isHubble) {
-          renderer.setHubbleMode(horizonCheckbox.checked);
-        } else {
-          renderer.setGroundPlaneVisible(horizonCheckbox.checked);
-        }
-        settingsSaver.save({ horizonVisible: horizonCheckbox.checked });
-        requestRender();
+        applyHorizonToggle(horizonCheckbox.checked);
       }
     },
     handleNextEclipse: handleNextEclipseClick,
@@ -1270,20 +1277,27 @@ async function main(): Promise<void> {
     renderScheduler,
     isARModeEnabled: () => arModeManager.isEnabled(),
     guideStar: guideStarLock,
+    onHubblePositionUnavailable: () => {
+      showToast("Hubble position unavailable - ephemeris data doesn't cover this date");
+    },
   });
 
+  // Key the start-up render state on the effective mode: a `view=` URL param
+  // may already have overridden the saved `settings.viewMode`.
+  const startMode = viewModeManager.getMode();
+
   // Enable scintillation if starting in topocentric mode
-  if (settings.viewMode === 'topocentric') {
+  if (startMode === 'topocentric') {
     renderer.setScintillationEnabled(true);
   }
 
   // Enable Hubble mode if starting in that mode
-  if (settings.viewMode === 'hubble') {
+  if (startMode === 'hubble') {
     renderer.setHubbleMode(true);
   }
 
   // Enable JWST mode if starting in that mode
-  if (settings.viewMode === 'jwst') {
+  if (startMode === 'jwst') {
     renderer.setJWSTMode(true);
   }
 
