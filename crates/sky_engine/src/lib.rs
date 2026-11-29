@@ -2316,6 +2316,59 @@ mod tests {
         );
     }
 
+    /// The two eclipse tours in `apps/web/src/tourData.ts` caption a keyframe
+    /// "TOTALITY!" at a fixed site and time. Those times must be totality at
+    /// that site in this engine (they were once timed for greatest eclipse
+    /// elsewhere, and showed a half-covered Sun). Update the tour data and
+    /// this test together.
+    #[test]
+    fn eclipse_tour_totality_keyframes_are_total_at_their_sites() {
+        // atan2 of cross and dot: acos loses all precision this close to zero.
+        fn sep_deg(buf: &[f32], a: usize, b: usize) -> f64 {
+            let v = |i: usize| -> [f64; 3] {
+                [
+                    buf[i * 3] as f64,
+                    buf[i * 3 + 1] as f64,
+                    buf[i * 3 + 2] as f64,
+                ]
+            };
+            let (p, q) = (v(a), v(b));
+            let dot = p[0] * q[0] + p[1] * q[1] + p[2] * q[2];
+            let cross = [
+                p[1] * q[2] - p[2] * q[1],
+                p[2] * q[0] - p[0] * q[2],
+                p[0] * q[1] - p[1] * q[0],
+            ];
+            let cross_len =
+                (cross[0] * cross[0] + cross[1] * cross[1] + cross[2] * cross[2]).sqrt();
+            cross_len.atan2(dot).to_degrees()
+        }
+
+        // (site, latitude, longitude, y, m, d, h, min, s) of each TOTALITY keyframe.
+        let keyframes = [
+            ("Dallas 2024", 32.78, -96.80, 2024, 4, 8, 18, 43, 9.0),
+            ("Sobral 1919", -3.69, -40.35, 1919, 5, 29, 12, 2, 40.0),
+        ];
+        let mut engine = engine_with_iss();
+        for (site, lat, lon, y, mo, d, h, mi, sec) in keyframes {
+            engine.set_observer_location(lat, lon);
+            engine.set_time_utc(y, mo, d, h, mi, sec);
+            engine.recompute();
+            let separation = sep_deg(&engine.bodies_pos, 0, 1);
+            let sun_radius = f64::from(engine.body_angular_diameter(0)).to_degrees() / 2.0;
+            let moon_radius = f64::from(engine.body_angular_diameter(1)).to_degrees() / 2.0;
+            assert!(
+                separation < moon_radius - sun_radius,
+                "{site}: Sun-Moon separation {separation} deg is not total \
+                 (Moon radius {moon_radius}, Sun radius {sun_radius})"
+            );
+            assert!(
+                engine.sun_altitude() > 0.0,
+                "{site}: Sun is below the horizon"
+            );
+        }
+    }
+
     /// With the observer at Earth's centre, the Moon and satellites must stop
     /// depending on the surface location, and the Moon must sit on its
     /// geocentric direction rather than the parallax-shifted one.

@@ -30,3 +30,14 @@ export const SATELLITES: SatelliteInfo[] = [
   { index: SATELLITE_ISS, name: "ISS", fullName: "International Space Station", ephemerisUrl: "/data/iss_ephemeris.bin" },
   { index: SATELLITE_HUBBLE, name: "Hubble", fullName: "Hubble Space Telescope", ephemerisUrl: "/data/hubble_ephemeris.bin" },
 ];
+
+/**
+ * Coarse step of the satellite pass scan, in days: one minute.
+ *
+ * The scan only notices a pass when a sample lands inside its visible window,
+ * and ISS windows run from under a minute to about ten. A step longer than a
+ * window lets it fall between two samples, so which passes were listed used to
+ * depend on the minute the scan started. Shared by the main-thread scan and
+ * the worker so the two cannot drift.
+ */
+export const PASS_SCAN_STEP_DAYS = 1 / 1440;

@@ -35,6 +35,9 @@ const LOD_POINT_SOURCE_MAX_PX = 3;    // Below this, pure point source (sprite o
 const LOD_SIMPLE_DISK_MAX_PX = 10;    // Below this, solid color disk (no texture)
 // Between 10 and 30 px: blend color and texture; above 30 px: full texture detail
 
+/** Mean Sun distance over mean Moon distance, for the Moon's phase lighting. */
+const SUN_TO_MOON_DISTANCE_RATIO = 389;
+
 export interface BodiesLayer {
   /** The Sun mesh */
   sunMesh: THREE.Mesh;
@@ -452,7 +455,14 @@ export function createBodiesLayer(
     moonMesh.scale.setScalar(moonDisplayScale);
 
     // Moon phase lighting
-    const sunDirFromMoon = new THREE.Vector3().subVectors(sunPos, moonPos).normalize();
+    // Both bodies sit on the same sky sphere here, so the difference of their
+    // positions is not the direction of sunlight: that would light half the
+    // Moon at new moon. Put the Sun at its real relative distance first.
+    const sunDirFromMoon = new THREE.Vector3()
+      .copy(sunPos)
+      .multiplyScalar(SUN_TO_MOON_DISTANCE_RATIO)
+      .sub(moonPos)
+      .normalize();
     moonMaterial.uniforms.sunDirection.value.copy(sunDirFromMoon);
 
     // Eclipse mode

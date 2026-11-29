@@ -155,7 +155,9 @@ export function createAnimationLoop(deps: AnimationLoopDependencies): () => void
       const hubblePos = renderer.getSatellitePosition(1, engine);
       if (hubblePos) {
         // Nadir is opposite to satellite position (toward Earth center)
-        const nadir = hubbleNadir.set(-hubblePos.x, -hubblePos.y, -hubblePos.z).normalize();
+        // The position is in the engine's frame; convert to the scene's axes
+        // (x = -x, y = z, z = y, as rustToThreeJS does) before negating.
+        const nadir = hubbleNadir.set(hubblePos.x, -hubblePos.z, -hubblePos.y).normalize();
         renderer.updateEarthPosition(nadir);
       }
       renderer.updateEarthRotation(currentDate, location.longitude);

@@ -13,6 +13,7 @@
 
 import init, { SkyEngine } from "../wasm/sky_engine";
 import { retryableInit } from "../retryable-init";
+import { PASS_SCAN_STEP_DAYS } from "../satellites-config";
 
 // ISS satellite index and ephemeris URL (must match SATELLITES in engine.ts).
 const SATELLITE_ISS = 0;
@@ -22,8 +23,7 @@ const ISS_EPHEMERIS_URL = "/data/iss_ephemeris.bin";
 const JD_UNIX_EPOCH = 2440587.5;
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
-// Coarse scan step: 10 minutes, in days (must match SCAN_STEP_DAYS in iss-passes.ts).
-const SCAN_STEP_DAYS = 10 / 1440;
+const SCAN_STEP_DAYS = PASS_SCAN_STEP_DAYS;
 
 interface ComputeMessage {
   type: "compute";
