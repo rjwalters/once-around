@@ -5,7 +5,6 @@
  * their updates. This is the entry point for the renderer module.
  */
 
-import { SATELLITE_HUBBLE } from "../satellites-config";
 import * as THREE from "three";
 import type { SkyEngine } from "../wasm/sky_engine";
 import { createRendererContext } from "./context";
@@ -66,6 +65,12 @@ export interface SkyRenderer {
   setHorizonCulling(enabled: boolean): void;
   updateHorizonZenith(zenith: THREE.Vector3): void;
   // Hubble mode methods
+  /**
+   * Hide one satellite's marker because the observer is aboard it (null for
+   * none). Returns true if this changed; the caller must then run
+   * updateFromEngine for the marker to appear or disappear.
+   */
+  setObserverSatellite(index: number | null): boolean;
   setHubbleMode(enabled: boolean): void;
   updateEarthPosition(nadirDirection: THREE.Vector3): void;
   updateEarthRotation(date: Date, longitudeDeg: number): void;
@@ -361,11 +366,13 @@ export function createRenderer(
     bodiesLayer.setHorizonCulling(true, zenith);
   }
 
+  function setObserverSatellite(index: number | null): boolean {
+    return satellitesLayer.setObserverSatellite(index);
+  }
+
   function setHubbleMode(enabled: boolean): void {
     hubbleModeEnabled = enabled;
     earthLayer.setVisible(enabled);
-    // The observer is aboard Hubble: don't draw its marker on the sky.
-    satellitesLayer.setObserverSatellite(enabled ? SATELLITE_HUBBLE : null);
     // Hide ground when in Hubble mode
     if (enabled) {
       groundLayer.setVisible(false);
@@ -592,6 +599,7 @@ export function createRenderer(
     hasISSData,
     setHorizonCulling,
     updateHorizonZenith,
+    setObserverSatellite,
     setHubbleMode,
     setJWSTMode,
     updateJWST,

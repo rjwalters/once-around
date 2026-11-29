@@ -165,3 +165,38 @@ it("keeps a tracked RA/Dec target in view as the sky turns (tours in Topocentric
   camera.clear();
   controls.dispose();
 });
+
+it("does not whip the camera when a tracked target passes opposite the start", () => {
+  // Near the pole, turning the sky moves a target's azimuth by almost the same
+  // angle. Start a move to a target ~175 degrees of azimuth away, then turn
+  // the sky a degree per step so the target crosses the point opposite the
+  // start mid-move. One of the two directions makes that crossing happen.
+  const lat = (89 * Math.PI) / 180;
+  for (const direction of [1, -1]) {
+    const { controls } = setup(60);
+    const now = vi.spyOn(performance, "now");
+    now.mockReturnValue(0);
+    controls.setViewMode("topocentric");
+    controls.setTopocentricParams(lat, 0);
+    controls.lookAtRaDec(0, 30);
+    controls.animateToRaDec(175, 30, 1000, true);
+
+    let previous = controls.getAltAz()!.azimuth;
+    let largestStep = 0;
+    for (let step = 1; step <= 10; step++) {
+      controls.setTopocentricParams(lat, (direction * step * Math.PI) / 180);
+      now.mockReturnValue(step * 100);
+      controls.update();
+      const azimuth = controls.getAltAz()!.azimuth;
+      const delta = Math.abs(((((azimuth - previous) % 360) + 540) % 360) - 180);
+      largestStep = Math.max(largestStep, delta);
+      previous = azimuth;
+    }
+    // A smooth ~180 degree turn in ten eased steps never moves more than ~40
+    // degrees at once; reversing direction mid-move jumps by far more.
+    expect(largestStep).toBeLessThan(60);
+    expect(controls.getRaDec().ra).toBeCloseTo(175, 1);
+    now.mockRestore();
+    controls.dispose();
+  }
+});

@@ -1,11 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import * as THREE from "three";
-import {
-  centerLinePointAt,
-  createEclipseHandler,
-  type EclipseHandlerOptions,
-} from "./eclipse-handler";
-import { getEclipsePath, type EclipsePath } from "./eclipsePaths";
+import { createEclipseHandler, type EclipseHandlerOptions } from "./eclipse-handler";
+import { getNextTotalSolarEclipse } from "./eclipseData";
+import { getEclipsePath } from "./eclipsePaths";
 import type { BodyPositions } from "./body-positions";
 
 /**
@@ -219,17 +216,42 @@ describe("next-eclipse surface view", () => {
     expect(order).toEqual(["surface", "time"]);
   });
 
-  it("moves the observer onto the path when the Sun is down at their site", () => {
-    const setObserverLocation = vi.fn();
-    const { handler } = setup(initial, { isSunUp: () => false, setObserverLocation });
+  it("moves the observer to greatest eclipse when the Sun is down at their site", () => {
+    const order: string[] = [];
+    const setObserverLocation = vi.fn((_location: unknown) => order.push("relocate"));
+    const { setObservationTime, animateToRaDec, handler } = setup(initial, {
+      isSunUp: () => {
+        order.push("sun-check");
+        return false;
+      },
+      setObserverLocation,
+    });
+    setObservationTime.mockImplementationOnce(() => order.push("time"));
+    animateToRaDec.mockImplementationOnce(() => order.push("aim"));
     handler();
 
-    const path = getEclipsePath("2027-08-02T10:07:50Z")!;
-    const expected = centerLinePointAt(path, new Date("2027-08-02T10:07:50Z"))!;
+    const eclipse = getNextTotalSolarEclipse(initial)!;
     expect(setObserverLocation).toHaveBeenCalledTimes(1);
     expect(setObserverLocation.mock.calls[0][0]).toMatchObject({
-      latitude: expected.lat,
-      longitude: expected.lon,
+      latitude: eclipse.lat,
+      longitude: eclipse.lon,
+    });
+    // The Sun is judged at the eclipse instant, and the camera aims after the move.
+    expect(order).toEqual(["time", "sun-check", "relocate", "aim"]);
+  });
+
+  it("relocates for eclipses that have no path data", () => {
+    const from = new Date("2029-01-01T00:00:00Z");
+    const eclipse = getNextTotalSolarEclipse(from)!;
+    expect(getEclipsePath(eclipse.datetime)).toBeNull();
+
+    const setObserverLocation = vi.fn((_location: unknown) => {});
+    const { state, handler } = setup(from, { isSunUp: () => false, setObserverLocation });
+    state.datetimeInput = "2029-01-01T00:00";
+    handler();
+    expect(setObserverLocation.mock.calls[0][0]).toMatchObject({
+      latitude: eclipse.lat,
+      longitude: eclipse.lon,
     });
   });
 
@@ -238,37 +260,5 @@ describe("next-eclipse surface view", () => {
     const { handler } = setup(initial, { isSunUp: () => true, setObserverLocation });
     handler();
     expect(setObserverLocation).not.toHaveBeenCalled();
-  });
-});
-
-describe("centerLinePointAt", () => {
-  const path: EclipsePath = {
-    eclipseDatetime: "2027-08-02T10:07:50Z",
-    label: "Test path",
-    pathHalfWidthKm: 100,
-    centerLine: [
-      { lat: 35, lon: -20, timeUtc: "2027-08-02T08:30:00Z" },
-      { lat: 25, lon: 33, timeUtc: "2027-08-02T10:07:00Z" },
-      { lat: 5, lon: 70, timeUtc: "2027-08-02T11:45:00Z" },
-    ],
-  };
-
-  it("picks the point the shadow reaches closest to the given time", () => {
-    const point = centerLinePointAt(path, new Date("2027-08-02T10:07:50Z"));
-    expect(point).toEqual(path.centerLine[1]);
-  });
-
-  it("falls back to the middle of the line when no times are known", () => {
-    const untimed = {
-      ...path,
-      centerLine: path.centerLine.map(({ lat, lon }) => ({ lat, lon })),
-    };
-    expect(centerLinePointAt(untimed, new Date("2027-08-02T10:07:50Z"))).toEqual(
-      untimed.centerLine[1],
-    );
-  });
-
-  it("returns null for an empty line", () => {
-    expect(centerLinePointAt({ ...path, centerLine: [] }, new Date())).toBeNull();
   });
 });

@@ -12,6 +12,7 @@ import { createTimeControls, formatDatetimeLocal } from "./time-controls";
 import { createARClock } from "./ar-clock";
 import { setupSimpleModal, setupModalClose } from "./modal-utils";
 import { createViewModeManager, type ViewIndicatorInfo } from "./view-mode";
+import { SATELLITE_HUBBLE } from "./satellites-config";
 import type { ViewMode } from "./controls/types";
 import { formatLST } from "./coordinate-utils";
 import { createARModeManager, type ARModeManager } from "./ar-mode";
@@ -177,9 +178,17 @@ async function main(): Promise<void> {
     const locationSection = document.getElementById("location-section");
     if (locationSection) locationSection.style.display = surface ? '' : 'none';
 
-    if (engine.observer_parallax() === surface) return;
-    engine.set_observer_parallax(surface);
-    engine.recompute();
+    // Aboard Hubble, its own marker is not part of the sky.
+    const aboardChanged = renderer.setObserverSatellite(
+      mode === 'hubble' ? SATELLITE_HUBBLE : null
+    );
+
+    if (engine.observer_parallax() !== surface) {
+      engine.set_observer_parallax(surface);
+      engine.recompute();
+    } else if (!aboardChanged) {
+      return;
+    }
     renderer.updateFromEngine(engine, renderer.camera.fov);
     const bodyPos = getBodyPositionsFromEngine(engine);
     videoMarkersRef?.updateMovingPositions(bodyPos);

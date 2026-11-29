@@ -7,7 +7,6 @@ import {
   computeLocalCircumstances,
   getEclipsePath,
   type EclipsePath,
-  type EclipsePathPoint,
   type LocalCircumstances,
 } from "./eclipsePaths";
 import { renderEclipsePathMapSvg } from "./eclipse-path-map";
@@ -44,8 +43,8 @@ export interface EclipseHandlerOptions {
   enterSurfaceView?: () => void;
   /**
    * Whether the Sun is above the horizon for the current observer and time.
-   * When it is not, the jump moves the observer onto the path of totality,
-   * since the eclipse cannot be seen from where they are.
+   * When it is not, the jump moves the observer to the point of greatest
+   * eclipse, since the eclipse cannot be seen from where they are.
    */
   isSunUp?: () => boolean;
 }
@@ -136,26 +135,6 @@ function renderPathSection(
 }
 
 /**
- * The centre-line point whose shadow-arrival time is closest to `date`
- * (falls back to the middle of the line when the path carries no times).
- */
-export function centerLinePointAt(path: EclipsePath, date: Date): EclipsePathPoint | null {
-  const line = path.centerLine;
-  if (line.length === 0) return null;
-  let best: EclipsePathPoint | null = null;
-  let bestDiff = Infinity;
-  for (const point of line) {
-    if (!point.timeUtc) continue;
-    const diff = Math.abs(new Date(point.timeUtc).getTime() - date.getTime());
-    if (diff < bestDiff) {
-      bestDiff = diff;
-      best = point;
-    }
-  }
-  return best ?? line[Math.floor(line.length / 2)];
-}
-
-/**
  * Create an eclipse navigation handler.
  */
 export function createEclipseHandler(options: EclipseHandlerOptions): () => void {
@@ -232,18 +211,15 @@ export function createEclipseHandler(options: EclipseHandlerOptions): () => void
       setObservationTime(eclipseDate);
 
       // If the Sun is down at the observer's site there is nothing to see
-      // from there: move to the centre-line point the shadow reaches closest
-      // to this instant, where the eclipse is at its height.
-      const jumpPath = getEclipsePath(nextEclipse.datetime);
-      if (jumpPath && isSunUp && !isSunUp()) {
-        const point = centerLinePointAt(jumpPath, eclipseDate);
-        if (point) {
-          setObserverLocation({
-            latitude: point.lat,
-            longitude: point.lon,
-            name: `${jumpPath.label} center line`,
-          });
-        }
+      // from there: move to the point of greatest eclipse, where the Moon
+      // covers the Sun at exactly this instant. (Read after the time change:
+      // isSunUp must describe the eclipse instant.)
+      if (isSunUp && !isSunUp()) {
+        setObserverLocation({
+          latitude: nextEclipse.lat,
+          longitude: nextEclipse.lon,
+          name: `Greatest eclipse: ${nextEclipse.path}`,
+        });
       }
 
       // Body positions at the eclipse instant (for camera + banner readout)

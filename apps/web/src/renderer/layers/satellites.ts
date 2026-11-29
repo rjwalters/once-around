@@ -90,7 +90,7 @@ export interface SatellitesLayer {
   /** Set whether satellites layer is enabled */
   setEnabled(enabled: boolean): void;
   /** Hide one satellite's marker (the observer is aboard it), or null for none. */
-  setObserverSatellite(index: number | null): void;
+  setObserverSatellite(index: number | null): boolean;
   /** Get position for a specific satellite (for search) */
   getSatellitePosition(index: number, engine: SkyEngine): { x: number; y: number; z: number } | null;
   /** Check if a specific satellite is visible */
@@ -192,8 +192,10 @@ export function createSatellitesLayer(scene: THREE.Scene, labelsGroup: THREE.Gro
     }
   }
 
-  function setObserverSatellite(index: number | null): void {
+  function setObserverSatellite(index: number | null): boolean {
+    const changed = observerSatellite !== index;
     observerSatellite = index;
+    return changed;
   }
 
   function setEnabled(value: boolean): void {
