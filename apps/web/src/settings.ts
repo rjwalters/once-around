@@ -21,7 +21,9 @@ export interface Settings {
   fov: number;
 
   // Time and display settings
-  datetime: string; // ISO string
+  // ISO string. Present only once the user has chosen a time; absent means
+  // "open at the current time".
+  datetime?: string;
   magnitude: number;
 
   // UI toggles
@@ -53,7 +55,6 @@ const DEFAULT_SETTINGS: Settings = {
   version: SETTINGS_VERSION,
   cameraQuaternion: { x: 0, y: 0, z: 0, w: 1 },
   fov: 60,
-  datetime: new Date().toISOString(),
   magnitude: 6.5,
   constellationsVisible: false,
   labelsVisible: false,

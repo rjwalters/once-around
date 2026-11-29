@@ -1,6 +1,7 @@
 import { createTourEngine, type TourPlaybackState, type TargetBody, type TourViewpoint, type StarOverride } from "./tour";
 import { getSpacecraftPosition } from "./spacecraftPositions";
 import { applyTimeToEngine } from "./ui";
+import { formatDatetimeLocal } from "./time-controls";
 import type { SkyEngine } from "./wasm/sky_engine";
 import {
   positionToRaDec,
@@ -137,12 +138,7 @@ export function setupTourSystem(deps: TourSetupDependencies): TourSetupResult {
   function writeDatetimeInput(date: Date): void {
     const input = getDatetimeInput();
     if (!input) return;
-    const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, "0");
-    const day = String(date.getDate()).padStart(2, "0");
-    const hours = String(date.getHours()).padStart(2, "0");
-    const minutes = String(date.getMinutes()).padStart(2, "0");
-    input.value = `${year}-${month}-${day}T${hours}:${minutes}`;
+    input.value = formatDatetimeLocal(date, false);
   }
 
   // Helper to update time and trigger all necessary updates.
