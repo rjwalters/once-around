@@ -203,6 +203,42 @@ describe("next-eclipse navigation (#143)", () => {
   });
 });
 
+describe("navigate to path (#214)", () => {
+  it("re-aims at the Sun and refreshes the Sun-Moon value for the new site", () => {
+    // The Sun's direction and its separation from the Moon both depend on
+    // where the observer stands (lunar parallax), so model them off the
+    // observer's latitude.
+    let observer = { latitude: 37.7749, longitude: -122.4194 };
+    const animateToRaDec = vi.fn();
+    const { state, handler } = setup(new Date("2028-07-01T00:00:00Z"), {
+      getObserverLocation: () => observer,
+      setObserverLocation: (loc) => {
+        observer = { latitude: loc.latitude, longitude: loc.longitude };
+      },
+      positionToRaDec: () => ({ ra: 120 + observer.latitude / 100, dec: 20 }),
+      calculateSunMoonSeparation: () => Math.abs(observer.latitude) / 100,
+      animateToRaDec,
+    });
+    state.datetimeInput = "2028-07-01T00:00";
+
+    handler();
+    // Wander off the path with the banner still open, as a manual location
+    // change does.
+    observer = { latitude: -31.95, longitude: 115.86 };
+    animateToRaDec.mockClear();
+
+    elements.get("eclipse-navigate-btn")!.click();
+
+    expect(observer.latitude).not.toBe(-31.95);
+    expect(animateToRaDec).toHaveBeenCalledTimes(1);
+    expect(animateToRaDec).toHaveBeenCalledWith(120 + observer.latitude / 100, 20, 1000);
+    expect(elements.get("eclipse-banner-sep")!.textContent).toBe(
+      (Math.abs(observer.latitude) / 100).toFixed(2)
+    );
+    expect(elements.get("eclipse-banner-distance")!.textContent).toContain("Inside the path");
+  });
+});
+
 describe("next-eclipse surface view", () => {
   const initial = new Date("2026-10-16T12:00:00Z");
 

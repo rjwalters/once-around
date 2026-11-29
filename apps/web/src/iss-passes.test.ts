@@ -5,9 +5,11 @@ import {
   forecastHorizonDays,
   getEphemerisStatus,
   isApproximatePass,
+  passJumpTime,
   passScanWindow,
   type ISSPass
 } from "./iss-passes";
+import { formatDatetimeLocal } from "./time-controls";
 
 const JD_UNIX_EPOCH = 2440587.5;
 const MS_PER_DAY = 86400000;
@@ -140,5 +142,41 @@ describe("approximate long-range passes", () => {
     const endJD = msToJD(Date.UTC(2026, 5, 14));
     expect(getEphemerisStatus(mockEngine([startJD, endJD]), 0, now).state).toBe("ok");
     expect(isApproximatePass(passAt(now + 10 * DAY_MS), now)).toBe(true);
+  });
+});
+
+describe("passJumpTime (#216)", () => {
+  /** A pass rising at `riseMs`; only `riseTime` matters here. */
+  function passRisingAt(riseMs: number): ISSPass {
+    return {
+      riseTime: new Date(riseMs),
+      riseAzimuth: 315,
+      riseDirection: "NW",
+      maxTime: new Date(riseMs + 300000),
+      maxAltitude: 29,
+      maxAzimuth: 33,
+      setTime: new Date(riseMs + 506000),
+      setAzimuth: 90,
+      setDirection: "E",
+      duration: 506,
+      brightness: -2
+    };
+  }
+
+  it("keeps the seconds instead of falling back to the start of the minute", () => {
+    // Rise at 01:22:48Z: the old jump went to 01:22:00, 48 s before the ISS
+    // cleared the horizon.
+    const rise = Date.UTC(2026, 10, 30, 1, 22, 48);
+    const jump = passJumpTime(passRisingAt(rise));
+    expect(jump.getTime()).toBe(rise);
+    // What the time input is given (seconds are the same in every time zone).
+    expect(formatDatetimeLocal(jump)).toMatch(/:48$/);
+  });
+
+  it("rounds a fractional second up, never to before the rise", () => {
+    const rise = Date.UTC(2026, 10, 30, 2, 59, 40) + 250;
+    const jump = passJumpTime(passRisingAt(rise));
+    expect(jump.getTime()).toBe(Date.UTC(2026, 10, 30, 2, 59, 41));
+    expect(jump.getTime()).toBeGreaterThanOrEqual(rise);
   });
 });
