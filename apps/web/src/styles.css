@@ -136,6 +136,12 @@
     box-sizing: border-box;
   }
 
+  /* Clip the root too: body's overflow propagates to the viewport, so on its
+     own it lets a stale fixed-width canvas widen a mobile layout viewport. */
+  html {
+    overflow: hidden;
+  }
+
   body {
     background: var(--color-bg-primary);
     color: var(--color-text-primary);
@@ -645,6 +651,7 @@ canvas {
 
 .datetime-row input[type="datetime-local"] {
   flex: 1;
+  min-width: 0;
 }
 
 .time-step-controls {
@@ -707,6 +714,7 @@ canvas {
   font-weight: 600;
   transition: all 0.15s;
   white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .time-now-btn:hover {
@@ -2457,6 +2465,19 @@ canvas {
   pointer-events: none;
 }
 
+/* Touch devices wider than the phone breakpoint (landscape phones, tablets)
+   still need the AR toggle; width alone is a poor proxy for "mobile". */
+@media (hover: none) and (pointer: coarse) {
+  .ar-toggle-mobile {
+    display: flex;
+  }
+}
+
+/* An active mode always keeps a visible way out */
+.ar-toggle-mobile.active {
+  display: flex;
+}
+
 /* Desktop: panel collapse behavior */
 @media (min-width: 601px) {
   #controls {
@@ -2700,6 +2721,20 @@ canvas {
 .view-mode-btn .mode-icon svg {
   display: inline-block;
   vertical-align: middle;
+}
+
+/* Four view modes do not fit one row on a phone: wrap to a 2x2 grid.
+   Must follow the base rules above to override them. */
+@media (max-width: 600px) {
+  .view-mode-toggle {
+    flex-wrap: wrap;
+  }
+
+  .view-mode-btn {
+    flex: 1 1 calc(50% - 4px);
+    min-width: 0;
+    padding: 8px 6px;
+  }
 }
 
 /* Tour View Mode Indicator - shown during guided tours instead of buttons */
