@@ -87,3 +87,25 @@ export function rebuildKeyEquals(a: StarRebuildKey, b: StarRebuildKey): boolean 
     a.overrideVersion === b.overrideVersion
   );
 }
+
+/** Magnitude a synthetic star fades from and to: too faint to draw. */
+export const SYNTHETIC_STAR_HIDDEN_MAG = 12;
+
+/** Magnitude at which a synthetic star reaches its full drawn strength. */
+export const SYNTHETIC_STAR_FULL_MAG = 2;
+
+/**
+ * How strongly to draw a synthetic star (a tour's supernova) of the given
+ * magnitude, from 0 (hidden) to 1 (full size and brightness).
+ *
+ * Catalogue stars are all drawn alike whatever their magnitude, but a
+ * synthetic star exists only through its override, so its size and brightness
+ * have to follow the magnitude the tour interpolates or it would pop in whole
+ * on the first frame of its fade.
+ */
+export function syntheticStarVisibility(magnitude: number): number {
+  const v =
+    (SYNTHETIC_STAR_HIDDEN_MAG - magnitude) /
+    (SYNTHETIC_STAR_HIDDEN_MAG - SYNTHETIC_STAR_FULL_MAG);
+  return Math.min(1, Math.max(0, v));
+}

@@ -5,6 +5,8 @@
  * and simulation time for scripted astronomical experiences.
  */
 
+import { SYNTHETIC_STAR_HIDDEN_MAG } from "./renderer/layers/stars-lod";
+
 // ============================================================================
 // Types
 // ============================================================================
@@ -247,6 +249,12 @@ export interface TourCallbacks {
   /** Called when playback state changes */
   onStateChange?: (state: TourPlaybackState) => void;
 
+  /**
+   * Called about ten times a second while playing with the overall tour
+   * progress (0-1), so a progress bar can move within a transition or hold.
+   */
+  onProgress?: (overallProgress: number) => void;
+
   /** Called when tour completes */
   onTourComplete?: () => void;
 
@@ -357,8 +365,8 @@ function lerpTime(fromDate: Date, toDate: Date, t: number): Date {
  * Interpolate star overrides between two keyframes.
  * Matches stars by HR number and interpolates their properties.
  */
-/** Magnitude a synthetic star fades from and to: too faint to draw. */
-const SYNTHETIC_STAR_HIDDEN_MAG = 12;
+/** Minimum interval between `onProgress` calls while playing (ms). */
+const PROGRESS_NOTIFY_INTERVAL_MS = 100;
 
 export function interpolateStarOverrides(
   from: StarOverride[],
@@ -439,6 +447,9 @@ export function createTourEngine(callbacks: TourCallbacks): TourEngine {
   let currentKeyframeIndex = 0;
   let phase: 'hold' | 'transition' = 'transition';
   let segmentStartTime = 0;
+  // When the tour was paused. The segment clock stops here until resume().
+  let pausedAt = 0;
+  let lastProgressNotify = 0;
 
   // Interpolation state (for FOV, time, and location)
   let startFov = 60;
@@ -479,7 +490,8 @@ export function createTourEngine(callbacks: TourCallbacks): TourEngine {
     if (status === 'idle' || !currentTour) return 0;
 
     const keyframe = currentTour.keyframes[currentKeyframeIndex];
-    const elapsed = performance.now() - segmentStartTime;
+    const now = status === 'paused' ? pausedAt : performance.now();
+    const elapsed = now - segmentStartTime;
     const duration = phase === 'transition' ? keyframe.transitionDuration : keyframe.holdDuration;
 
     if (duration === 0) return 1;
@@ -514,6 +526,7 @@ export function createTourEngine(callbacks: TourCallbacks): TourEngine {
   }
 
   function notifyStateChange(): void {
+    lastProgressNotify = performance.now();
     callbacks.onStateChange?.(getState());
   }
 
@@ -540,12 +553,13 @@ export function createTourEngine(callbacks: TourCallbacks): TourEngine {
     phase = 'transition';
     segmentStartTime = performance.now();
 
-    // Lock view mode if tour specifies one
-    if (tour.viewMode && callbacks.setViewModeLocked) {
-      savedViewMode = callbacks.setViewModeLocked(tour.viewMode);
-    } else {
-      savedViewMode = null;
-    }
+    // Lock the view mode for the tour. A tour that names none is scripted for
+    // the horizon-less geocentric sky: its keyframe times take no account of
+    // where the observer is, so in Topocentric the subject is often below the
+    // horizon and the camera would be aimed at the ground.
+    savedViewMode = callbacks.setViewModeLocked
+      ? callbacks.setViewModeLocked(tour.viewMode ?? 'geocentric')
+      : null;
 
     // Set up first keyframe transition
     const firstKeyframe = tour.keyframes[0];
@@ -611,14 +625,16 @@ export function createTourEngine(callbacks: TourCallbacks): TourEngine {
   function pause(): void {
     if (status === 'playing') {
       status = 'paused';
+      pausedAt = performance.now();
       notifyStateChange();
     }
   }
 
   function resume(): void {
     if (status === 'paused') {
-      // Adjust segment start time to account for pause duration
-      // (This is a simplification - a more robust impl would track pause time)
+      // Shift the segment start by the time spent paused, so the transition
+      // or hold carries on from where it stopped.
+      segmentStartTime += performance.now() - pausedAt;
       status = 'playing';
       notifyStateChange();
     }
@@ -694,8 +710,19 @@ export function createTourEngine(callbacks: TourCallbacks): TourEngine {
       if (keyframe.transitionDuration === 0) {
         callbacks.setStarOverrides(targetStarOverrides);
       }
+    } else if (
+      prevKeyframe?.starOverrides &&
+      callbacks.setStarOverrides &&
+      callbacks.clearStarOverrides &&
+      keyframe.transitionDuration > 0
+    ) {
+      // Previous keyframe had overrides but this one doesn't - fade them out
+      // over the transition; they are cleared when it ends.
+      startStarOverrides = prevKeyframe.starOverrides;
+      targetStarOverrides = [];
+      hasStarOverrideChange = true;
     } else if (prevKeyframe?.starOverrides && callbacks.clearStarOverrides) {
-      // Previous keyframe had overrides but this one doesn't - clear them
+      // Nothing to fade over - clear them
       callbacks.clearStarOverrides();
       hasStarOverrideChange = false;
       startStarOverrides = [];
@@ -729,21 +756,63 @@ export function createTourEngine(callbacks: TourCallbacks): TourEngine {
     notifyStateChange();
   }
 
+  /**
+   * Jump straight to the end of the current keyframe's transition. Used when
+   * the user steps while paused: update() is not running to interpolate, so
+   * without this the caption would change over a sky still at the old time.
+   */
+  function settlePausedKeyframe(): void {
+    if (status !== 'paused' || !currentTour) return;
+
+    callbacks.setFov(targetFov);
+    if (currentTimeMode === 'animate') {
+      callbacks.setTime(targetTime, true);
+    }
+    if (hasLocationChange && targetLocation && callbacks.setLocation) {
+      callbacks.setLocation(
+        targetLocation.latitude,
+        targetLocation.longitude,
+        targetLocation.name
+      );
+    }
+    if (hasStarOverrideChange) {
+      if (targetStarOverrides.length === 0) {
+        callbacks.clearStarOverrides?.();
+      } else {
+        callbacks.setStarOverrides?.(targetStarOverrides);
+      }
+    }
+
+    // Resuming starts this keyframe's hold from the beginning.
+    phase = 'hold';
+    segmentStartTime = performance.now();
+    pausedAt = segmentStartTime;
+    notifyStateChange();
+  }
+
   function next(): void {
     if (status === 'idle' || !currentTour) return;
     advanceToKeyframe(currentKeyframeIndex + 1);
+    settlePausedKeyframe();
   }
 
   function previous(): void {
     if (status === 'idle' || !currentTour) return;
     advanceToKeyframe(currentKeyframeIndex - 1);
+    settlePausedKeyframe();
   }
 
   function update(): void {
     if (status !== 'playing' || !currentTour) return;
 
     const keyframe = currentTour.keyframes[currentKeyframeIndex];
-    const elapsed = performance.now() - segmentStartTime;
+    const now = performance.now();
+    const elapsed = now - segmentStartTime;
+
+    if (callbacks.onProgress && now - lastProgressNotify >= PROGRESS_NOTIFY_INTERVAL_MS) {
+      lastProgressNotify = now;
+      callbacks.onProgress(calculateOverallProgress());
+    }
 
     if (phase === 'transition') {
       const duration = keyframe.transitionDuration;
@@ -813,6 +882,10 @@ export function createTourEngine(callbacks: TourCallbacks): TourEngine {
         // ~15Hz throttle step.
         if (currentTimeMode === 'animate') {
           callbacks.setTime(targetTime, true);
+        }
+        // Overrides that were fading out are gone now.
+        if (hasStarOverrideChange && targetStarOverrides.length === 0) {
+          callbacks.clearStarOverrides?.();
         }
         phase = 'hold';
         segmentStartTime = performance.now();

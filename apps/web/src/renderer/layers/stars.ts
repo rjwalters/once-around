@@ -33,6 +33,7 @@ import {
   computeFovLodBucket,
   computeTargetStars,
   rebuildKeyEquals,
+  syntheticStarVisibility,
   type StarRebuildKey,
 } from "./stars-lod";
 import type { LabelManager } from "../label-manager";
@@ -342,6 +343,9 @@ export function createStarsLayer(scene: THREE.Scene, labelsGroup: THREE.Group): 
   let cachedOverridePositions: number[] = [];
   let cachedOverrideColors: number[] = [];
   let cachedOverrideScales: number[] = [];
+  // Per-override draw strength (0-1): 1 for catalogue stars, magnitude-driven
+  // for synthetic ones so they fade in and out.
+  let cachedOverrideStrengths: number[] = [];
 
   function buildConstellationStarMap(engine: SkyEngine): void {
     const positions = getAllStarsPositionBuffer(engine);
@@ -360,6 +364,7 @@ export function createStarsLayer(scene: THREE.Scene, labelsGroup: THREE.Group): 
     positions: number[],
     colors: number[],
     scales: number[],
+    strengths: number[],
     fov: number,
     canvasHeight: number
   ): void {
@@ -406,12 +411,15 @@ export function createStarsLayer(scene: THREE.Scene, labelsGroup: THREE.Group): 
       const material = sprite.material as THREE.SpriteMaterial;
       material.color.setRGB(r, g, b);
 
-      // Scale based on override scale (minimum of 3 for visibility)
-      const scale = Math.max(scales[i], 3);
+      // Scale based on override scale (minimum of 3 for visibility). A
+      // synthetic star's glow also grows and brightens with its strength.
+      const strength = strengths[i];
+      const scale = Math.max(scales[i], 3) * strength;
       const worldSize = baseSize * scale * worldScaleFactor;
       sprite.scale.set(worldSize, worldSize, 1);
+      material.opacity = strength;
 
-      sprite.visible = true;
+      sprite.visible = strength > 0;
     }
 
     activeSpriteCount = starCount;
@@ -461,7 +469,7 @@ export function createStarsLayer(scene: THREE.Scene, labelsGroup: THREE.Group): 
       // Geometry reused. Override glow sprites still need their world size
       // refreshed if the FOV changed within the same LOD bucket.
       if (cachedOverridePositions.length > 0) {
-        updateOverrideStars(cachedOverridePositions, cachedOverrideColors, cachedOverrideScales, fov, canvasHeight);
+        updateOverrideStars(cachedOverridePositions, cachedOverrideColors, cachedOverrideScales, cachedOverrideStrengths, fov, canvasHeight);
       }
       return;
     }
@@ -481,7 +489,8 @@ export function createStarsLayer(scene: THREE.Scene, labelsGroup: THREE.Group): 
       cachedOverridePositions = [];
       cachedOverrideColors = [];
       cachedOverrideScales = [];
-      updateOverrideStars(cachedOverridePositions, cachedOverrideColors, cachedOverrideScales, fov, canvasHeight);
+      cachedOverrideStrengths = [];
+      updateOverrideStars(cachedOverridePositions, cachedOverrideColors, cachedOverrideScales, cachedOverrideStrengths, fov, canvasHeight);
       return;
     }
 
@@ -520,6 +529,7 @@ export function createStarsLayer(scene: THREE.Scene, labelsGroup: THREE.Group): 
     const overridePositions: number[] = [];
     const overrideColors: number[] = [];
     const overrideScales: number[] = [];
+    const overrideStrengths: number[] = [];
 
     // Second pass: write directly into the persistent buffers with LOD sampling.
     let count = 0;
@@ -556,6 +566,7 @@ export function createStarsLayer(scene: THREE.Scene, labelsGroup: THREE.Group): 
           overridePositions.push(scratchPos.x, scratchPos.y, scratchPos.z);
           overrideColors.push(scratchColor.r, scratchColor.g, scratchColor.b);
           overrideScales.push(override.scale ?? 1);
+          overrideStrengths.push(1);
         }
       }
     }
@@ -598,6 +609,7 @@ export function createStarsLayer(scene: THREE.Scene, labelsGroup: THREE.Group): 
         overridePositions.push(scratchPos.x, scratchPos.y, scratchPos.z);
         overrideColors.push(scratchColor.r, scratchColor.g, scratchColor.b);
         overrideScales.push(override.scale ?? 1);
+        overrideStrengths.push(1);
 
         // Stop early if we found all override stars
         if (foundOverrideStars.size >= starOverrideMap.size) break;
@@ -618,13 +630,21 @@ export function createStarsLayer(scene: THREE.Scene, labelsGroup: THREE.Group): 
           starPositionMap.set(id, v);
         }
 
-        // Add to main star buffers so it renders with other stars
+        // Add to main star buffers so it renders with other stars. Every star
+        // point is drawn alike, so dim this one's colour by its strength: it
+        // has no catalogue appearance to fall back on while it fades.
+        const strength = syntheticStarVisibility(vmag);
         count = writeStar(count, pos.x, pos.y, pos.z, bv, id, vmag);
+        const c = (count - 1) * 3;
+        colorBuffer[c] *= strength;
+        colorBuffer[c + 1] *= strength;
+        colorBuffer[c + 2] *= strength;
 
         // Also add to override arrays for the glow sprite rendering
         overridePositions.push(pos.x, pos.y, pos.z);
         overrideColors.push(scratchColor.r, scratchColor.g, scratchColor.b);
         overrideScales.push(override.scale ?? 1);
+        overrideStrengths.push(strength);
       }
     }
 
@@ -633,7 +653,8 @@ export function createStarsLayer(scene: THREE.Scene, labelsGroup: THREE.Group): 
     cachedOverridePositions = overridePositions;
     cachedOverrideColors = overrideColors;
     cachedOverrideScales = overrideScales;
-    updateOverrideStars(overridePositions, overrideColors, overrideScales, fov, canvasHeight);
+    cachedOverrideStrengths = overrideStrengths;
+    updateOverrideStars(overridePositions, overrideColors, overrideScales, overrideStrengths, fov, canvasHeight);
 
     positionAttr.needsUpdate = true;
     colorAttr.needsUpdate = true;

@@ -3,6 +3,8 @@ import {
   computeFovLodBucket,
   computeTargetStars,
   rebuildKeyEquals,
+  syntheticStarVisibility,
+  SYNTHETIC_STAR_HIDDEN_MAG,
   type StarRebuildKey,
 } from "../stars-lod";
 import {
@@ -139,5 +141,33 @@ describe("rebuildKeyEquals", () => {
 
   it("detects an override change (tour effects must force a rebuild)", () => {
     expect(rebuildKeyEquals(base, { ...base, overrideVersion: 1 })).toBe(false);
+  });
+});
+
+describe("syntheticStarVisibility", () => {
+  it("hides a synthetic star at the magnitude tours fade it from", () => {
+    expect(syntheticStarVisibility(SYNTHETIC_STAR_HIDDEN_MAG)).toBe(0);
+    expect(syntheticStarVisibility(SYNTHETIC_STAR_HIDDEN_MAG + 3)).toBe(0);
+  });
+
+  it("draws the supernova peaks at full strength", () => {
+    for (const mag of [0, -2.5, -4, -6]) {
+      expect(syntheticStarVisibility(mag)).toBe(1);
+    }
+  });
+
+  it("grows steadily as the star brightens, so a fade-in has no pop", () => {
+    let previous = 0;
+    for (let mag = SYNTHETIC_STAR_HIDDEN_MAG - 0.5; mag >= 2; mag -= 0.5) {
+      const v = syntheticStarVisibility(mag);
+      expect(v).toBeGreaterThan(previous);
+      expect(v - previous).toBeLessThan(0.06);
+      previous = v;
+    }
+  });
+
+  it("draws a star fading from naked-eye view dimmer than one at its peak", () => {
+    expect(syntheticStarVisibility(6)).toBeLessThan(syntheticStarVisibility(2));
+    expect(syntheticStarVisibility(6)).toBeGreaterThan(0);
   });
 });
