@@ -116,6 +116,8 @@ export interface JWSTLayer {
   update(fov: number, canvasHeight: number, sunPosition: THREE.Vector3, moonPosition: THREE.Vector3, currentDate: Date): void;
   /** Get Earth's current position as a unit vector (for search) */
   getEarthPosition(): THREE.Vector3 | null;
+  /** Get the Moon's current position as drawn, as a unit vector (for search) */
+  getMoonPosition(): THREE.Vector3 | null;
 }
 
 /**
@@ -289,6 +291,7 @@ export function createJWSTLayer(
   let lastEarthshineStrength = "";
   // Track last computed Earth position for search (normalized direction on sky sphere).
   const lastEarthPosition = new THREE.Vector3();
+  const lastMoonPosition = new THREE.Vector3();
   let hasEarthPosition = false;
 
   function update(fov: number, canvasHeight: number, sunPosition: THREE.Vector3, moonPosition: THREE.Vector3, _currentDate: Date): void {
@@ -419,6 +422,7 @@ export function createJWSTLayer(
 
     // Store Earth position (normalized direction on sky sphere) for search.
     lastEarthPosition.copy(_sunDir);
+    lastMoonPosition.copy(_moonDirUnit);
     hasEarthPosition = true;
   }
 
@@ -477,10 +481,16 @@ export function createJWSTLayer(
     return lastEarthPosition;
   }
 
+  function getMoonPositionFn(): THREE.Vector3 | null {
+    if (!visible || !hasEarthPosition) return null;
+    return lastMoonPosition;
+  }
+
   return {
     setVisible,
     isVisible: isVisibleFn,
     update,
     getEarthPosition: getEarthPositionFn,
+    getMoonPosition: getMoonPositionFn,
   };
 }

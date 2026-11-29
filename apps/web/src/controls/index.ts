@@ -287,6 +287,16 @@ export function createCelestialControls(
     applyRotation(angleX, angleY);
   }
 
+  /**
+   * Cancel every in-flight camera animation. The topocentric fly-to runs on
+   * altAzIsAnimating, so clearing isAnimating alone leaves it running.
+   */
+  function cancelAnimations(): void {
+    isAnimating = false;
+    altAzIsAnimating = false;
+    isCorrectingRoll = false;
+  }
+
   // ---------------------------------------------------------------------------
   // Mouse handlers
   // ---------------------------------------------------------------------------
@@ -294,8 +304,8 @@ export function createCelestialControls(
   function onMouseDown(event: MouseEvent): void {
     if (event.button !== 0 || !inputEnabled) return;
     isDragging = true;
-    isAnimating = false;
-    isCorrectingRoll = false; // Stop roll correction when user starts dragging
+    cancelAnimations(); // Stop any fly-to or roll correction when user starts dragging
+    hasTrackedTarget = false;
     lastX = event.clientX;
     lastY = event.clientY;
     dragStartX = event.clientX;
@@ -376,8 +386,8 @@ export function createCelestialControls(
     if (!inputEnabled && !(arMode && event.touches.length === 2)) return;
     if (event.touches.length === 1) {
       isDragging = true;
-      isAnimating = false;
-      isCorrectingRoll = false; // Stop roll correction when user starts dragging
+      cancelAnimations(); // Stop any fly-to or roll correction when user starts dragging
+      hasTrackedTarget = false;
       lastX = event.touches[0].clientX;
       lastY = event.touches[0].clientY;
       dragStartX = lastX;
@@ -448,6 +458,7 @@ export function createCelestialControls(
 
     event.preventDefault();
     isAnimating = false;
+    altAzIsAnimating = false;
     applyRotation(angleX, angleY);
   }
 

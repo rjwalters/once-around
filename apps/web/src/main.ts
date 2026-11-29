@@ -1073,6 +1073,7 @@ async function main(): Promise<void> {
     controls,
     getBodyPositions: () => getBodyPositionsFromEngine(engine),
     getEarthPositionJWST: () => renderer.getEarthPositionJWST(),
+    getMoonPositionJWST: () => renderer.getMoonPositionJWST(),
     getViewMode: () => viewModeManager.getMode(),
     satellitesLoadedPromise,
     onUrlObjectNavigate: (ra, dec) => urlObjectTracker.setTarget(ra, dec),
