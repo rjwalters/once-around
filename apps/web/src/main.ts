@@ -27,7 +27,7 @@ import { setupInfoModals } from "./info-modals";
 import { setupKeyboardHandler } from "./keyboard-handler";
 import { renderShortcutHelp } from "./keyboard-shortcuts";
 import { setupOrbitFocus } from "./orbit-focus";
-import { readUrlState, createUrlStateUpdater, type UrlState } from "./url-state";
+import { readUrlState, createUrlStateUpdater, createUrlObjectTracker, type UrlState } from "./url-state";
 import { ISSPassesUI } from "./iss-passes-ui";
 import { RiseSetUI } from "./rise-set-ui";
 import {
@@ -106,6 +106,7 @@ async function main(): Promise<void> {
   // Read URL state (takes precedence over localStorage)
   const urlState = readUrlState();
   const updateUrlState = createUrlStateUpdater();
+  const urlObjectTracker = createUrlObjectTracker();
   const hasUrlState = urlState.ra !== undefined || urlState.dec !== undefined;
 
   // Restore camera state from settings or URL
@@ -255,6 +256,10 @@ async function main(): Promise<void> {
       dec: currentRaDec.dec,
       fov: state.fov,
     });
+    // An ?object= deep link only describes the view while it is on that object.
+    if (urlObjectTracker.hasLeftTarget(currentRaDec.ra, currentRaDec.dec, state.fov, controls.isAnimating())) {
+      updateUrlState({ object: "" });
+    }
   };
 
   // Debounced star LOD update for zooming (updateFromEngine is expensive)
@@ -1038,6 +1043,7 @@ async function main(): Promise<void> {
     getEarthPositionJWST: () => renderer.getEarthPositionJWST(),
     getViewMode: () => viewModeManager.getMode(),
     satellitesLoadedPromise,
+    onUrlObjectNavigate: (ra, dec) => urlObjectTracker.setTarget(ra, dec),
   });
   searchUI.setupEventListeners();
 
@@ -1230,6 +1236,7 @@ async function main(): Promise<void> {
   // Flush settings before page unload
   window.addEventListener("beforeunload", () => {
     settingsSaver.flush();
+    updateUrlState.flush();
   });
 
   // ============================================================================
