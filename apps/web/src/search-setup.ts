@@ -52,6 +52,8 @@ export interface SearchSetupDependencies {
   getMoonPositionJWST: () => { x: number; y: number; z: number } | null;
   getViewMode: () => string;
   satellitesLoadedPromise: Promise<void>;
+  /** Called with the target when an `?object=` deep link starts its fly-to. */
+  onUrlObjectNavigate?: (ra: number, dec: number) => void;
 }
 
 export interface SearchSetupResult {
@@ -69,9 +71,12 @@ export function setupSearch(deps: SearchSetupDependencies): SearchSetupResult {
     getMoonPositionJWST,
     getViewMode,
     satellitesLoadedPromise,
+    onUrlObjectNavigate,
   } = deps;
 
   let searchIndex: SearchItem[] = [];
+  // True while a navigation in progress came from the `?object=` URL parameter.
+  let navigatingUrlObject = false;
 
   // Helper to build the base search index. Satellites are intentionally excluded
   // here: they are a static list whose ephemerides load asynchronously, so they
@@ -113,6 +118,7 @@ export function setupSearch(deps: SearchSetupDependencies): SearchSetupResult {
   const searchUI = createSearchUI({
     getSearchIndex: () => searchIndex,
     navigateToResult: (result) => {
+      if (navigatingUrlObject) onUrlObjectNavigate?.(result.ra, result.dec);
       controls.animateToRaDec(result.ra, result.dec, 1000);
     },
     getPlanetPosition: (name) => {
@@ -148,6 +154,15 @@ export function setupSearch(deps: SearchSetupDependencies): SearchSetupResult {
     },
   });
 
+  function navigateUrlObjectNow(object: string): boolean {
+    navigatingUrlObject = true;
+    try {
+      return searchUI.navigateToObject(object);
+    } finally {
+      navigatingUrlObject = false;
+    }
+  }
+
   // Initialize search index
   let indexReady = false;
   let pendingUrlObject: string | null = null;
@@ -169,7 +184,7 @@ export function setupSearch(deps: SearchSetupDependencies): SearchSetupResult {
       // the satellite-less index ?object=ISS fuzzy-matches "Pisces" and
       // ?object=Hubble the Hubble Deep Field.
       if (pendingUrlObject) {
-        const found = searchUI.navigateToObject(pendingUrlObject);
+        const found = navigateUrlObjectNow(pendingUrlObject);
         if (found) {
           console.log(`Navigated to object from URL: ${pendingUrlObject}`);
         } else {
@@ -183,7 +198,7 @@ export function setupSearch(deps: SearchSetupDependencies): SearchSetupResult {
   // Navigate to URL object (queues if index not ready)
   function navigateToUrlObject(object: string): boolean {
     if (indexReady) {
-      return searchUI.navigateToObject(object);
+      return navigateUrlObjectNow(object);
     } else {
       pendingUrlObject = object;
       return true; // Assume it will work

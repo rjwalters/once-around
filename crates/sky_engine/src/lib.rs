@@ -27,6 +27,10 @@ use wasm_bindgen::prelude::*;
 /// Layout: `[rise_jd, rise_az_deg, max_jd, max_alt_deg, max_az_deg, set_jd, set_az_deg]`.
 pub const PASS_RECORD_LEN: usize = 7;
 
+/// How finely [`SkyEngine::find_passes`] narrows the instant of peak elevation
+/// after its 30-second sampling: one second, in days.
+const PEAK_REFINE_THRESHOLD_DAYS: f64 = 1.0 / 86400.0;
+
 /// Number of `f64` values per event record returned by [`SkyEngine::find_body_events`].
 /// Layout: `[event_type, jd_utc, azimuth_deg]`, where `event_type` is
 /// `0 = rise`, `1 = set`, `2 = transit`. Mirrors `EVENT_RECORD_LEN` in
@@ -978,8 +982,12 @@ impl SkyEngine {
     /// * `start_jd` - Julian Date (UTC scale, same as [`Self::satellite_ephemeris_range`]) to
     ///   begin scanning from.
     /// * `end_jd` - Julian Date (UTC scale) to stop scanning at.
-    /// * `step_days` - Coarse scan step in days (e.g. 10 minutes = `10.0 / 1440.0`).
-    /// * `min_alt_deg` - Minimum peak altitude (degrees) for a pass to be included.
+    /// * `step_days` - Coarse scan step in days. Production passes one minute
+    ///   (`PASS_SCAN_STEP_DAYS` in `apps/web/src/satellites-config.ts`): the scan only
+    ///   notices a pass when a sample lands inside its visible window, so the step
+    ///   must stay shorter than the shortest window worth listing.
+    /// * `min_alt_deg` - Minimum peak elevation above the observer's horizon
+    ///   (degrees) for a pass to be included.
     /// * `sun_alt_limit_deg` - Sky is "dark" when the Sun is below this altitude (e.g. -6°).
     /// * `max_passes` - Stop after collecting this many passes.
     ///
@@ -1015,8 +1023,8 @@ impl SkyEngine {
             return out;
         }
 
-        // Refinement precision matches the previous JS scan: 30-second binary search and
-        // 30-second max-altitude sampling.
+        // 30-second binary search for the edges and 30-second sampling for the
+        // peak (which `max_altitude` then narrows to about a second).
         let refine_threshold = 30.0 / 86400.0;
         let sample_step = 30.0 / 86400.0;
 
@@ -1103,11 +1111,13 @@ impl SkyEngine {
 
     /// Sample the satellite at `jd`, returning `(visible, altitude_deg, azimuth_deg)`.
     ///
-    /// `altitude_deg` reproduces the previous JS distance-based estimate exactly (so pass
-    /// filtering and reported peak altitudes are unchanged): `-10` below the horizon,
-    /// otherwise a linear map of slant distance onto `0..90°`. `azimuth_deg` is the true
-    /// topocentric azimuth from `compute_satellite_position` (the old JS path used a `0`
-    /// placeholder here). Returns `None` when the time is outside the ephemeris range.
+    /// `altitude_deg` is the true topocentric elevation above the observer's horizon
+    /// while the satellite is up, and `-10` below it. (It used to be a linear map of
+    /// slant range onto `0..90°` inherited from the old JS scan, which overstated real
+    /// peaks by up to ~45° and let passes peaking ~3° up through a 10° filter.)
+    /// `azimuth_deg` is the true topocentric azimuth. Both come from
+    /// `compute_satellite_position`. Returns `None` when the time is outside the
+    /// ephemeris range.
     fn satellite_sample(
         &self,
         ephemeris: &SatelliteEphemeris,
@@ -1122,13 +1132,8 @@ impl SkyEngine {
             0.0, // observer height (km), assume sea level (matches recompute_satellites)
         )?;
 
-        // Distance-based altitude estimate, identical to the previous JS computeAltAz:
-        // ISS ~400 km at zenith, ~2300 km at the horizon.
-        const MIN_DIST: f64 = 400.0;
-        const MAX_DIST: f64 = 2300.0;
-        let alt_fraction = ((MAX_DIST - pos.distance_km) / (MAX_DIST - MIN_DIST)).clamp(0.0, 1.0);
         let altitude = if pos.above_horizon {
-            alt_fraction * 90.0
+            pos.altitude_deg
         } else {
             -10.0
         };
@@ -1195,13 +1200,18 @@ impl SkyEngine {
     /// (`illuminated` can be flat, or already saturated, right across the
     /// bracket), so applying it blindly would converge to a spurious instant.
     ///
-    /// **Classification cannot be done once, on the coarse bracket.** With the
-    /// production 10-minute scan step and ~6-minute ISS passes, the horizon and
-    /// the shadow conjunct routinely differ *together* between the coarse
-    /// endpoints — measured on the pinned fixture, **zero** of the 24 rise/set
-    /// edges isolate to a single conjunct at that width (the count asserted by
-    /// `refine_edge_routes_shadow_edges_to_the_root_find_and_matches_bisection`
-    /// across its three observers). So this bisects the
+    /// **Classification cannot be done once, on the coarse bracket.** How often
+    /// the coarse endpoints differ in the shadow conjunct alone depends on the
+    /// caller's step. At the production one-minute step
+    /// (`PASS_SCAN_STEP_DAYS` in `apps/web/src/satellites-config.ts`) they
+    /// usually do: on the pinned fixture 17 of the 34 rise/set edges isolate at
+    /// that width, and those are all the shadow-limited ones
+    /// (`refine_edge_routing_holds_at_the_production_step`). But `step_days` is
+    /// a parameter, and with a bracket wider than a ~6-minute ISS pass the
+    /// horizon and the shadow conjunct routinely differ *together* — at ten
+    /// minutes **zero** of the 24 edges isolate, yet some are still shadow
+    /// edges (`refine_edge_routes_shadow_edges_to_the_root_find_and_matches_bisection`,
+    /// across the same three observers). So this bisects the
     /// composite boolean exactly as before while carrying the full sample at each
     /// endpoint, and re-tests after every halving. The moment the bracket holds
     /// only the `illuminated` flip, [`Self::refine_shadow_transition`] takes over.
@@ -1394,8 +1404,15 @@ impl SkyEngine {
         edge.visible().then_some(edge_jd)
     }
 
-    /// Sample the pass window `[start_jd, end_jd]` every `step_days` and return the
-    /// `(jd, altitude_deg, azimuth_deg)` of peak altitude. Matches the old JS `findMaxAltitude`.
+    /// Sample the pass window `[start_jd, end_jd]` every `step_days`, then narrow
+    /// the best sample's neighbourhood, and return the `(jd, altitude_deg,
+    /// azimuth_deg)` of peak elevation.
+    ///
+    /// The narrowing matters now that the altitude is the true elevation: near
+    /// the zenith the ISS climbs about a degree a second, so the 30-second
+    /// samples alone can read an overhead pass as ~75°. Elevation has a single
+    /// culmination per pass, so a ternary search between the neighbouring
+    /// samples (clipped to the window) converges on it.
     fn max_altitude(
         &self,
         ephemeris: &SatelliteEphemeris,
@@ -1417,6 +1434,33 @@ impl SkyEngine {
                 }
             }
             t += step_days;
+        }
+
+        let mut lo = (max_jd - step_days).max(start_jd);
+        let mut hi = (max_jd + step_days).min(end_jd);
+        let alt_at = |jd: f64| {
+            self.satellite_sample(ephemeris, jd)
+                .map_or(-90.0, |(_, alt, _)| alt)
+        };
+        while hi - lo > PEAK_REFINE_THRESHOLD_DAYS {
+            let third = (hi - lo) / 3.0;
+            let (a, b) = (lo + third, hi - third);
+            if alt_at(a) < alt_at(b) {
+                lo = a;
+            } else {
+                hi = b;
+            }
+        }
+        // The ends as well as the middle: a pass cut short by Earth's shadow or
+        // by twilight peaks exactly on the edge of its window.
+        for jd in [lo, (lo + hi) / 2.0, hi] {
+            if let Some((_, alt, az)) = self.satellite_sample(ephemeris, jd) {
+                if alt > max_alt {
+                    max_alt = alt;
+                    max_jd = jd;
+                    max_az = az;
+                }
+            }
         }
         (max_jd, max_alt, max_az)
     }
@@ -1617,7 +1661,9 @@ mod tests {
     // engine time) reproduces the passes that the previous JS scan produced by
     // repeatedly mutating engine time (`set_time_utc`) and calling the full
     // `recompute()` before reading the satellite/sun buffers. The reference below is
-    // a faithful transcription of that old mutate-and-recompute path.
+    // a faithful transcription of that old mutate-and-recompute path, with one
+    // deliberate departure: the peak altitude. The old scan guessed it from slant
+    // range; both sides now use the true elevation above the horizon (issue #191).
     // ------------------------------------------------------------------------
 
     // Dedicated, fixed-window ISS ephemeris fixture for the pass-prediction tests.
@@ -1648,6 +1694,10 @@ mod tests {
         "/tests/fixtures/iss_ephemeris_fixture.bin"
     );
 
+    /// The coarse step the app ships: `PASS_SCAN_STEP_DAYS` in
+    /// `apps/web/src/satellites-config.ts`, one minute.
+    const PRODUCTION_STEP_DAYS: f64 = 1.0 / 1440.0;
+
     fn engine_with_iss() -> SkyEngine {
         let bytes = std::fs::read(ISS_EPHEMERIS_PATH).expect("read committed ISS ephemeris");
         let mut engine = SkyEngine::new(&[]).expect("engine");
@@ -1666,17 +1716,35 @@ mod tests {
             && engine.sun_altitude() < sun_limit
     }
 
-    /// Reference distance-based altitude estimate, reading the f32 satellite buffer
-    /// exactly as the old JS `computeAltAz` did.
-    fn ref_altitude(engine: &mut SkyEngine, jd: f64) -> f64 {
-        engine.time = SkyTime::from_jd(jd);
-        engine.recompute();
-        if !engine.satellite_above_horizon(0) {
-            return -10.0;
+    /// Reference elevation above the observer's horizon, straight from the core
+    /// position routine (`-10` below the horizon, as `satellite_sample` reports).
+    fn ref_altitude(engine: &SkyEngine, jd: f64) -> f64 {
+        let ephemeris = engine.satellite_ephemerides[0]
+            .as_ref()
+            .expect("ISS ephemeris");
+        let pos = compute_satellite_position(
+            ephemeris,
+            &SkyTime::from_jd(jd),
+            engine.observer_lat_rad,
+            engine.observer_lon_rad,
+            0.0,
+        )
+        .expect("sample inside the ephemeris window");
+        if pos.above_horizon {
+            pos.altitude_deg
+        } else {
+            -10.0
         }
-        let d = engine.satellite_distance_km(0) as f64;
-        let frac = ((2300.0 - d) / 1900.0).clamp(0.0, 1.0);
-        frac * 90.0
+    }
+
+    /// Elevation implied by slant range alone, for a satellite `orbit_radius_km`
+    /// from Earth's centre seen from a spherical Earth: an independent check on
+    /// the reported peak that shares no code with the engine's alt/az.
+    fn elevation_from_slant_range(distance_km: f64, orbit_radius_km: f64) -> f64 {
+        const R: f64 = 6371.0;
+        let sin_el = (orbit_radius_km * orbit_radius_km - R * R - distance_km * distance_km)
+            / (2.0 * R * distance_km);
+        sin_el.clamp(-1.0, 1.0).asin().to_degrees()
     }
 
     fn ref_binary(
@@ -1701,8 +1769,10 @@ mod tests {
         if find_rise { hi } else { lo }
     }
 
-    fn ref_max(engine: &mut SkyEngine, start_jd: f64, end_jd: f64) -> (f64, f64) {
-        let step = 30.0 / 86400.0;
+    /// Brute-force peak: every second across the window, so it resolves the
+    /// culmination without sharing `max_altitude`'s sample-then-narrow search.
+    fn ref_max(engine: &SkyEngine, start_jd: f64, end_jd: f64) -> (f64, f64) {
+        let step = 1.0 / 86400.0;
         let mut max_alt = -90.0;
         let mut max_jd = start_jd;
         let mut t = start_jd;
@@ -1777,26 +1847,32 @@ mod tests {
         if find_rise { hi } else { lo }
     }
 
-    /// Walk every rise/set edge the coarse scan finds in the pinned fixture and
-    /// check the refinement routing end to end:
-    ///
-    /// * both paths are exercised — some edges reach the continuous shadow
-    ///   root-find, others stay on boolean bisection (so neither is dead code);
-    /// * **no** edge isolates to a single conjunct at the coarse 10-minute
-    ///   bracket width, which is precisely why classification has to happen
-    ///   inside the bisection loop rather than once up front;
-    /// * every refined edge still lands within the 30 s refinement contract of
-    ///   the pure boolean bisection this replaced;
-    /// * every refined edge is an instant where the full conjunction holds.
-    #[test]
-    fn refine_edge_routes_shadow_edges_to_the_root_find_and_matches_bisection() {
-        let step = 10.0 / 1440.0; // production coarse scan step
+    /// What [`walk_refined_edges`] saw across its three observers.
+    struct EdgeRouting {
+        /// Rise/set edges the coarse scan flagged.
+        total_edges: usize,
+        /// Edges whose coarse bracket already held only the `illuminated` flip.
+        coarse_isolated: usize,
+        /// Edges that reached the continuous shadow root-find.
+        via_root_find: usize,
+        /// Edges that reached it only after bisection had narrowed a bracket
+        /// that did not isolate the `illuminated` flip at the coarse width.
+        root_find_after_narrowing: usize,
+    }
+
+    /// Walk every rise/set edge a coarse scan at `step` finds in the pinned
+    /// fixture, asserting for each that the refined edge lands within the 30 s
+    /// refinement contract of the pure boolean bisection `refine_edge` replaced
+    /// and is an instant where the full conjunction holds. Returns how the
+    /// edges were routed.
+    fn walk_refined_edges(step: f64) -> EdgeRouting {
         let sun_limit = -6.0;
         let threshold = 30.0 / 86400.0;
 
         SHADOW_ROOT_FIND_COUNT.with(|c| c.set(0));
         let mut total_edges = 0usize;
         let mut coarse_isolated = 0usize;
+        let mut root_find_after_narrowing = 0usize;
 
         // Spread of latitudes so the fixture yields both shadow-limited and
         // horizon-limited edges.
@@ -1832,14 +1908,20 @@ mod tests {
                         hi: now,
                     };
 
-                    if let (Some(lo), Some(hi)) = (bracket.lo, bracket.hi)
-                        && lo.shadow_limited_edge(hi)
-                    {
+                    let isolated = matches!(
+                        (bracket.lo, bracket.hi),
+                        (Some(lo), Some(hi)) if lo.shadow_limited_edge(hi)
+                    );
+                    if isolated {
                         coarse_isolated += 1;
                     }
 
+                    let root_finds_before = SHADOW_ROOT_FIND_COUNT.with(|c| c.get());
                     let refined =
                         engine.refine_edge(ephemeris, bracket, sun_limit, find_rise, threshold);
+                    if !isolated && SHADOW_ROOT_FIND_COUNT.with(|c| c.get()) != root_finds_before {
+                        root_find_after_narrowing += 1;
+                    }
                     let reference = reference_bisection(
                         &engine,
                         ephemeris,
@@ -1867,7 +1949,22 @@ mod tests {
             }
         }
 
-        let via_root_find = SHADOW_ROOT_FIND_COUNT.with(|c| c.get()) as usize;
+        EdgeRouting {
+            total_edges,
+            coarse_isolated,
+            via_root_find: SHADOW_ROOT_FIND_COUNT.with(|c| c.get()) as usize,
+            root_find_after_narrowing,
+        }
+    }
+
+    /// Both refinement paths must be exercised — some edges reach the continuous
+    /// shadow root-find, others stay on boolean bisection — so neither is dead code.
+    fn assert_both_refinement_paths_exercised(routing: &EdgeRouting) {
+        let EdgeRouting {
+            total_edges,
+            via_root_find,
+            ..
+        } = *routing;
         assert!(total_edges > 0, "fixture must contain rise/set edges");
         assert!(
             via_root_find > 0,
@@ -1878,10 +1975,43 @@ mod tests {
             "every edge took the shadow path ({via_root_find}/{total_edges}); the boolean \
              bisection fallback is no longer exercised"
         );
+    }
+
+    /// Refinement routing with a wide 10-minute bracket (the step production
+    /// used before it moved to one minute). Wider than a whole ISS pass, so
+    /// **no** edge isolates to a single conjunct at the coarse bracket width —
+    /// the case that forces classification inside the bisection loop rather
+    /// than once up front.
+    #[test]
+    fn refine_edge_routes_shadow_edges_to_the_root_find_and_matches_bisection() {
+        let routing = walk_refined_edges(10.0 / 1440.0);
+        assert_both_refinement_paths_exercised(&routing);
         assert_eq!(
-            coarse_isolated, 0,
-            "an edge isolated to a single conjunct at the coarse bracket width; the in-loop \
-             classification in refine_edge could then be simplified to a single up-front test"
+            routing.coarse_isolated, 0,
+            "an edge isolated to a single conjunct at the 10-minute bracket width"
+        );
+        assert_eq!(
+            routing.root_find_after_narrowing, routing.via_root_find,
+            "every root-find at this width must have been reached by narrowing"
+        );
+    }
+
+    /// The same routing checks at the shipped one-minute step
+    /// (`PASS_SCAN_STEP_DAYS` in `apps/web/src/satellites-config.ts`).
+    #[test]
+    fn refine_edge_routing_holds_at_the_production_step() {
+        let routing = walk_refined_edges(PRODUCTION_STEP_DAYS);
+        assert_both_refinement_paths_exercised(&routing);
+        // A one-minute bracket is short enough that shadow edges are usually
+        // isolated before any bisection (17 of the fixture's 34 edges, which is
+        // every edge that reaches the root-find).
+        assert!(
+            routing.coarse_isolated > 0,
+            "no edge isolated to the shadow conjunct at the one-minute bracket width"
+        );
+        assert!(
+            routing.via_root_find >= routing.coarse_isolated,
+            "an edge isolated at the coarse bracket did not reach the root-find"
         );
     }
 
@@ -1892,7 +2022,7 @@ mod tests {
     /// the change is conditioning only.
     #[test]
     fn shadow_refined_edges_straddle_the_umbra_boundary() {
-        let step = 10.0 / 1440.0;
+        let step = PRODUCTION_STEP_DAYS;
         let sun_limit = -6.0;
         let threshold = 30.0 / 86400.0;
 
@@ -1967,9 +2097,20 @@ mod tests {
         );
     }
 
+    /// A wide 10-minute step (what production used before it moved to one
+    /// minute): the scan must agree with the reference transcription at any step.
     #[test]
     fn find_passes_matches_legacy_scan() {
-        let step = 10.0 / 1440.0; // 10-minute coarse scan
+        assert_find_passes_matches_reference_scan(10.0 / 1440.0);
+    }
+
+    /// The same comparison at the shipped one-minute step.
+    #[test]
+    fn find_passes_matches_reference_scan_at_the_production_step() {
+        assert_find_passes_matches_reference_scan(PRODUCTION_STEP_DAYS);
+    }
+
+    fn assert_find_passes_matches_reference_scan(step: f64) {
         let min_alt = 10.0;
         let sun_limit = -6.0;
         let max_passes = 5;
@@ -2047,11 +2188,132 @@ mod tests {
                 (max_jd - ref_max_jd).abs() <= step_tol,
                 "pass {i} max-time mismatch: {max_jd} vs {ref_max_jd}"
             );
+            // The reference peak is a one-second brute force; the scan samples
+            // every 30 s and then narrows, and must still land on the same peak.
             assert!(
-                (max_alt - ref_max_alt).abs() <= 5.0,
+                (max_alt - ref_max_alt).abs() <= 0.5,
                 "pass {i} max-altitude mismatch: {max_alt} vs {ref_max_alt}"
             );
         }
+    }
+
+    /// `find_passes` exactly as the app calls it — one-minute step, 10° minimum,
+    /// civil-twilight Sun limit — over the whole pinned fixture.
+    ///
+    /// The reported peak must be the satellite's real elevation above the
+    /// horizon (issue #191): it used to be a linear map of slant range that read
+    /// a 29° pass as 72° and let ~3° passes through the 10° filter.
+    #[test]
+    fn find_passes_at_the_production_step_reports_true_peak_elevation() {
+        let min_alt = 10.0;
+        let sun_limit = -6.0;
+        let second = 1.0 / 86400.0;
+
+        let mut total = 0usize;
+        let mut legacy_would_differ = 0usize;
+        for (lat, lon) in [
+            (37.7749, -122.4194), // San Francisco
+            (51.5074, -0.1278),   // London
+            (-33.87, 151.21),     // Sydney
+        ] {
+            let mut engine = engine_with_iss();
+            engine.set_observer_location(lat, lon);
+            let range = engine
+                .satellite_ephemeris_range(0)
+                .expect("ephemeris range");
+            let (start_jd, end_jd) = (range[0], range[1]);
+            let ephemeris = engine.satellite_ephemerides[0]
+                .as_ref()
+                .expect("ISS ephemeris");
+
+            let buf = engine.find_passes(
+                0,
+                start_jd,
+                end_jd,
+                PRODUCTION_STEP_DAYS,
+                min_alt,
+                sun_limit,
+                100,
+            );
+            assert_eq!(buf.len() % PASS_RECORD_LEN, 0);
+
+            for rec in buf.chunks_exact(PASS_RECORD_LEN) {
+                total += 1;
+                let (rise, max_jd, max_alt, set) = (rec[0], rec[2], rec[3], rec[5]);
+                assert!(
+                    rise <= max_jd && max_jd <= set && rise < set,
+                    "pass must be ordered rise <= max <= set: {rise} {max_jd} {set}"
+                );
+                assert!(
+                    (min_alt..=90.0).contains(&max_alt),
+                    "peak {max_alt} outside [{min_alt}, 90]"
+                );
+                assert!(
+                    engine.satellite_visible_at(ephemeris, rise, sun_limit)
+                        && engine.satellite_visible_at(ephemeris, set, sun_limit),
+                    "rise and set must be instants where the satellite is visible"
+                );
+
+                // The reported peak is the true elevation at the reported instant...
+                assert!(
+                    (max_alt - ref_altitude(&engine, max_jd)).abs() < 1e-9,
+                    "reported peak is not the elevation at the reported instant"
+                );
+                // ...and nothing in the visible window is higher (1 s brute force).
+                let (_, brute_max) = ref_max(&engine, rise, set);
+                assert!(
+                    max_alt >= brute_max - 0.05,
+                    "reported peak {max_alt} is below the window's true peak {brute_max}"
+                );
+
+                // Independent geometry: slant range plus the ISS's ~6790 km
+                // orbit radius gives the same elevation to a few degrees. Skipped
+                // near the zenith, where arcsin makes the estimate ill-conditioned.
+                let pos = compute_satellite_position(
+                    ephemeris,
+                    &SkyTime::from_jd(max_jd),
+                    engine.observer_lat_rad,
+                    engine.observer_lon_rad,
+                    0.0,
+                )
+                .expect("sample at the peak");
+                if max_alt < 60.0 {
+                    let from_range = elevation_from_slant_range(pos.distance_km, 6790.0);
+                    assert!(
+                        (max_alt - from_range).abs() < 4.0,
+                        "peak {max_alt} disagrees with slant-range geometry {from_range} \
+                         (range {} km)",
+                        pos.distance_km
+                    );
+                }
+                let legacy = ((2300.0 - pos.distance_km) / 1900.0).clamp(0.0, 1.0) * 90.0;
+                if (legacy - max_alt).abs() > 15.0 {
+                    legacy_would_differ += 1;
+                }
+            }
+
+            // A pass is found regardless of where in the minute the scan starts.
+            let shifted = engine.find_passes(
+                0,
+                start_jd + 30.0 * second,
+                end_jd,
+                PRODUCTION_STEP_DAYS,
+                min_alt,
+                sun_limit,
+                100,
+            );
+            assert_eq!(
+                shifted.len(),
+                buf.len(),
+                "pass list depends on the scan's starting phase at ({lat}, {lon})"
+            );
+        }
+
+        assert!(total >= 3, "fixture must yield several passes, got {total}");
+        assert!(
+            legacy_would_differ > 0,
+            "expected at least one pass where the old slant-range estimate was >15° off"
+        );
     }
 
     /// Item 4: `recompute_stars` must skip the full-catalog scan on time-only

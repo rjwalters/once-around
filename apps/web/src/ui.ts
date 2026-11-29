@@ -36,8 +36,9 @@ export function setupUI(engine: SkyEngine, callbacks: UICallbacks): void {
     return;
   }
 
-  // Preserve a date already restored from settings or the URL.
-  if (!datetimeInput.value) datetimeInput.value = toLocalDatetimeString(new Date());
+  // The host has already written the restored date into the field. It is left
+  // as is: an empty field means a year the input cannot show (before 1 CE),
+  // not a missing date, so it must not be replaced with the current time.
 
   // Set initial magnitude from slider (which has default in HTML)
   const initialMag = parseFloat(magnitudeInput.value);
@@ -85,19 +86,6 @@ export function setupUI(engine: SkyEngine, callbacks: UICallbacks): void {
 }
 
 /**
- * Convert Date to local datetime string for input element.
- * Format: YYYY-MM-DDTHH:MM
- */
-function toLocalDatetimeString(date: Date): string {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  const hours = String(date.getHours()).padStart(2, "0");
-  const minutes = String(date.getMinutes()).padStart(2, "0");
-  return `${year}-${month}-${day}T${hours}:${minutes}`;
-}
-
-/**
  * Parse a datetime-local input value as local time.
  * The datetime-local input returns "YYYY-MM-DDTHH:MM" without timezone.
  * Using new Date() on this string can be interpreted as UTC in some browsers,
@@ -117,6 +105,8 @@ export function parseDatetimeLocal(value: string): Date | null {
 
   // Construct Date using local time components
   const date = new Date(year, month, day, hours, minutes, seconds);
+  // The Date constructor reads years 0-99 as 1900-1999; put the real year back.
+  if (year < 100) date.setFullYear(year, month, day);
 
   // Validate the date is valid
   if (isNaN(date.getTime())) return null;

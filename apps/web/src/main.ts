@@ -1,6 +1,6 @@
 import "./styles.css";
 import * as THREE from "three";
-import { createEngine, getBodiesPositionBuffer, getMinorBodiesBuffer, getCometsBuffer, loadAllSatelliteEphemerides } from "./engine";
+import { createEngine, getBodiesPositionBuffer, getMinorBodiesBuffer, getCometsBuffer, getSatellitePosition, loadAllSatelliteEphemerides } from "./engine";
 import { createRenderer } from "./renderer";
 import { createCelestialControls } from "./controls";
 import { setupUI, applyTimeToEngine } from "./ui";
@@ -12,7 +12,7 @@ import { createTimeControls, formatDatetimeLocal } from "./time-controls";
 import { createARClock } from "./ar-clock";
 import { setupSimpleModal, setupModalClose } from "./modal-utils";
 import { createViewModeManager, type ViewIndicatorInfo } from "./view-mode";
-import { SATELLITE_HUBBLE } from "./satellites-config";
+import { SATELLITE_HUBBLE, SATELLITE_ISS } from "./satellites-config";
 import type { ViewMode } from "./controls/types";
 import { formatLST } from "./coordinate-utils";
 import { createARModeManager, type ARModeManager } from "./ar-mode";
@@ -27,8 +27,9 @@ import { setupInfoModals } from "./info-modals";
 import { setupKeyboardHandler } from "./keyboard-handler";
 import { renderShortcutHelp } from "./keyboard-shortcuts";
 import { setupOrbitFocus } from "./orbit-focus";
-import { readUrlState, createUrlStateUpdater, type UrlState } from "./url-state";
+import { readUrlState, createUrlStateUpdater, createUrlObjectTracker, type UrlState } from "./url-state";
 import { ISSPassesUI } from "./iss-passes-ui";
+import { passJumpTime } from "./iss-passes";
 import { RiseSetUI } from "./rise-set-ui";
 import {
   getBodyPositions,
@@ -41,6 +42,7 @@ import { setupSearch } from "./search-setup";
 import { createAnimationLoop } from "./animation-loop";
 import { createRenderScheduler } from "./render-scheduler";
 import { createGuideStarLock } from "./guide-star";
+import { showToast } from "./toast";
 
 // Build-time constants injected by Vite
 declare const __BUILD_TIME__: string;
@@ -106,6 +108,7 @@ async function main(): Promise<void> {
   // Read URL state (takes precedence over localStorage)
   const urlState = readUrlState();
   const updateUrlState = createUrlStateUpdater();
+  const urlObjectTracker = createUrlObjectTracker();
   const hasUrlState = urlState.ra !== undefined || urlState.dec !== undefined;
 
   // Restore camera state from settings or URL
@@ -227,6 +230,13 @@ async function main(): Promise<void> {
       currentDate = date;
       viewModeManagerRef?.updateTopocentricParamsForTime(date);
     },
+    // A tour's camera and location already reach the URL and saved settings;
+    // persist the time it ended on too, so a reload or shared link shows the
+    // same scene instead of the tour's pointing at the pre-tour time.
+    onTourEnd: () => {
+      settingsSaver.save({ datetime: currentDate.toISOString() });
+      updateUrlState({ t: currentDate.toISOString() });
+    },
   });
 
   // Add listeners for user interactions that should pause tour
@@ -255,6 +265,10 @@ async function main(): Promise<void> {
       dec: currentRaDec.dec,
       fov: state.fov,
     });
+    // An ?object= deep link only describes the view while it is on that object.
+    if (urlObjectTracker.hasLeftTarget(currentRaDec.ra, currentRaDec.dec, state.fov, controls.isAnimating())) {
+      updateUrlState({ object: "" });
+    }
   };
 
   // Debounced star LOD update for zooming (updateFromEngine is expensive)
@@ -329,6 +343,9 @@ async function main(): Promise<void> {
   const timeControls = datetimeInput ? createTimeControls({
     datetimeInput,
     onBeforeTimeChange: () => arModeManagerRef?.disable(),
+    getCurrentDate: () => currentDate,
+    // Hoisted declaration; only invoked on user input, after initialization.
+    onTimeChange: (date) => updateObservationTime(date, true),
   }) : null;
   timeControls?.setupEventListeners();
 
@@ -385,25 +402,32 @@ async function main(): Promise<void> {
     issPassesUI = new ISSPassesUI({
       containerId: 'iss-passes-section',
       onPassClick: (pass) => {
-        // Jump to the pass rise time
+        // Jump to the pass rise time, to the second: a pass can be shorter
+        // than a minute, and the minute it starts in begins with the ISS
+        // still below the horizon.
         const datetimeInput = document.getElementById("datetime") as HTMLInputElement;
         if (datetimeInput) {
-          // Format date for datetime-local input
-          const d = pass.riseTime;
-          const pad = (n: number) => n.toString().padStart(2, '0');
-          const dateStr = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-          datetimeInput.value = dateStr;
+          datetimeInput.value = formatDatetimeLocal(passJumpTime(pass));
           datetimeInput.dispatchEvent(new Event('change'));
+          // The change handler has recomputed the sky for that instant, so
+          // turn to where the ISS now is (same transform as the search path).
+          const iss = getSatellitePosition(engine, SATELLITE_ISS);
+          if (iss.aboveHorizon) {
+            const { ra, dec } = positionToRaDec({ x: -iss.x, y: iss.z, z: iss.y });
+            controls.animateToRaDec(ra, dec, 1000);
+          }
         }
       },
       minAltitude: 10,
       maxPasses: 10
     });
     issPassesUI.setEngine(engine);
-    // Show if already in topocentric mode (viewModeManager may have been set up by now)
+    // Show if the view is topocentric now. The live mode, not the one the page
+    // loaded with: the user (or an eclipse jump) may have switched while the
+    // ephemerides were still loading, and that switch found no panel to show.
     const currentMode = settings.viewMode ?? 'geocentric';
     const urlViewMode = urlState.view === 'topo' ? 'topocentric' : urlState.view === 'geo' ? 'geocentric' : urlState.view;
-    issPassesUI.setVisible((urlViewMode || currentMode) === 'topocentric');
+    issPassesUI.setVisible((viewModeManagerRef?.getMode() ?? (urlViewMode || currentMode)) === 'topocentric');
   });
 
   // Update currentDate to use initialDate from restoration
@@ -521,6 +545,8 @@ async function main(): Promise<void> {
 
     labelsCheckbox.addEventListener("change", () => {
       renderer.setLabelsVisible(labelsCheckbox.checked);
+      // Per-label visibility is only written by the layer updates
+      renderer.updateFromEngine(engine, renderer.camera.fov);
       settingsSaver.save({ labelsVisible: labelsCheckbox.checked });
       requestRender();
     });
@@ -723,17 +749,24 @@ async function main(): Promise<void> {
     renderer.updateGroundPlaneOrientation(settings.observerLatitude, settings.observerLongitude);
 
     horizonCheckbox.addEventListener("change", () => {
-      const isHubble = viewModeManager?.getMode() === 'hubble';
-      if (isHubble) {
-        // In Hubble mode, toggle Earth visibility
-        renderer.setHubbleMode(horizonCheckbox.checked);
-      } else {
-        // In other modes, toggle ground plane
-        renderer.setGroundPlaneVisible(horizonCheckbox.checked);
-      }
-      settingsSaver.save({ horizonVisible: horizonCheckbox.checked });
-      requestRender();
+      applyHorizonToggle(horizonCheckbox.checked);
     });
+  }
+
+  // The shared checkbox (and the H key) toggles what its label names in the
+  // current mode: Earth in Hubble, the Sun/Earth/Moon layer in JWST, and the
+  // observer's ground plane otherwise. Only the ground choice is persisted.
+  function applyHorizonToggle(checked: boolean): void {
+    const mode = viewModeManager.getMode();
+    if (mode === 'hubble') {
+      renderer.setHubbleMode(checked);
+    } else if (mode === 'jwst') {
+      renderer.setJWSTBodiesVisible(checked);
+    } else {
+      renderer.setGroundPlaneVisible(checked);
+      settingsSaver.save({ horizonVisible: checked });
+    }
+    requestRender();
   }
 
   // ---------------------------------------------------------------------------
@@ -791,7 +824,9 @@ async function main(): Promise<void> {
       requestRender();
     },
     onHorizonChange: (visible) => {
-      if (horizonCheckbox && horizonCheckbox.checked !== visible) {
+      // No "checkbox already matches" shortcut: in Hubble/JWST the checkbox
+      // tracks Earth / Sun-Earth rather than the ground plane.
+      if (horizonCheckbox) {
         horizonCheckbox.checked = visible;
         renderer.setGroundPlaneVisible(visible);
         settingsSaver.save({ horizonVisible: visible });
@@ -808,12 +843,16 @@ async function main(): Promise<void> {
     setTopocentricParams: (latRad, lstRad, jd) => controls.setTopocentricParams(latRad, lstRad, jd),
     animateToAltAz: (alt, az, duration) => controls.animateToAltAz(alt, az, duration),
     // Space telescope mode callbacks
+    // Entering a space mode shows Earth / Sun-Earth, so the shared checkbox
+    // (relabelled "Show Earth" / "Show Sun/Earth") starts checked.
     onHubbleModeChange: (enabled) => {
       renderer.setHubbleMode(enabled);
+      if (enabled && horizonCheckbox) horizonCheckbox.checked = true;
       requestRender();
     },
     onJWSTModeChange: (enabled) => {
       renderer.setJWSTMode(enabled);
+      if (enabled && horizonCheckbox) horizonCheckbox.checked = true;
       requestRender();
     },
     onScintillationChange: (enabled) => {
@@ -1037,6 +1076,7 @@ async function main(): Promise<void> {
     getMoonPositionJWST: () => renderer.getMoonPositionJWST(),
     getViewMode: () => viewModeManager.getMode(),
     satellitesLoadedPromise,
+    onUrlObjectNavigate: (ra, dec) => urlObjectTracker.setTarget(ra, dec),
   });
   searchUI.setupEventListeners();
 
@@ -1104,6 +1144,7 @@ async function main(): Promise<void> {
     videoMarkers,
     onVideoClick: (video) => videoPopup.show(video),
     lookAtRaDec: (ra, dec) => controls.lookAtRaDec(ra, dec),
+    isOccluded: renderer.isOccludedByEarth,
   });
 
   // Handle window resize
@@ -1118,6 +1159,7 @@ async function main(): Promise<void> {
       if (labelsCheckbox) {
         labelsCheckbox.checked = !labelsCheckbox.checked;
         renderer.setLabelsVisible(labelsCheckbox.checked);
+        renderer.updateFromEngine(engine, renderer.camera.fov);
         settingsSaver.save({ labelsVisible: labelsCheckbox.checked });
         requestRender();
       }
@@ -1193,14 +1235,7 @@ async function main(): Promise<void> {
     toggleHorizon: () => {
       if (horizonCheckbox) {
         horizonCheckbox.checked = !horizonCheckbox.checked;
-        const isHubble = viewModeManager?.getMode() === 'hubble';
-        if (isHubble) {
-          renderer.setHubbleMode(horizonCheckbox.checked);
-        } else {
-          renderer.setGroundPlaneVisible(horizonCheckbox.checked);
-        }
-        settingsSaver.save({ horizonVisible: horizonCheckbox.checked });
-        requestRender();
+        applyHorizonToggle(horizonCheckbox.checked);
       }
     },
     handleNextEclipse: handleNextEclipseClick,
@@ -1227,6 +1262,7 @@ async function main(): Promise<void> {
   // Flush settings before page unload
   window.addEventListener("beforeunload", () => {
     settingsSaver.flush();
+    updateUrlState.flush();
   });
 
   // ============================================================================
@@ -1271,20 +1307,27 @@ async function main(): Promise<void> {
     renderScheduler,
     isARModeEnabled: () => arModeManager.isEnabled(),
     guideStar: guideStarLock,
+    onHubblePositionUnavailable: () => {
+      showToast("Hubble position unavailable - ephemeris data doesn't cover this date");
+    },
   });
 
+  // Key the start-up render state on the effective mode: a `view=` URL param
+  // may already have overridden the saved `settings.viewMode`.
+  const startMode = viewModeManager.getMode();
+
   // Enable scintillation if starting in topocentric mode
-  if (settings.viewMode === 'topocentric') {
+  if (startMode === 'topocentric') {
     renderer.setScintillationEnabled(true);
   }
 
   // Enable Hubble mode if starting in that mode
-  if (settings.viewMode === 'hubble') {
+  if (startMode === 'hubble') {
     renderer.setHubbleMode(true);
   }
 
   // Enable JWST mode if starting in that mode
-  if (settings.viewMode === 'jwst') {
+  if (startMode === 'jwst') {
     renderer.setJWSTMode(true);
   }
 

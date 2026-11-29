@@ -24,7 +24,8 @@ export const ECLIPSE_2024_TOUR: TourDefinition = {
   viewMode: 'topocentric',  // An eclipse is seen from a place on the surface
   keyframes: [
     {
-      // Start: 45 minutes before totality, wide view
+      // Start: 45 minutes before totality (33 minutes after first contact, so
+      // the partial phase is already well under way), wide view
       // Position computed dynamically - tracks the Sun
       // Sets observer to Dallas, Texas on the path of totality
       target: 'sun',
@@ -38,17 +39,17 @@ export const ECLIPSE_2024_TOUR: TourDefinition = {
         longitude: -96.80,
         name: 'Dallas, Texas',
       },
-      caption: 'April 8, 2024 - The Great North American Eclipse begins... (Viewing from Dallas, TX)',
+      caption: 'April 8, 2024 - The Great North American Eclipse is under way: the Moon has already taken a bite out of the Sun (Viewing from Dallas, TX)',
     },
     {
-      // 30 minutes before: partial eclipse underway, zoom in a bit
+      // 30 minutes before (48 after first contact): over half covered, zoom in a bit
       target: 'sun',
       fov: 15,
       datetime: '2024-04-08T18:13:09Z',
       holdDuration: 3000,
       transitionDuration: 4000,
       timeMode: 'animate',
-      caption: 'The Moon begins to cover the Sun',
+      caption: 'The Moon now covers more than half of the Sun',
     },
     {
       // 15 minutes before: more coverage

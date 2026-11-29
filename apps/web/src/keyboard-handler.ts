@@ -33,6 +33,62 @@ export interface KeyboardHandlerOptions {
   toggleGuideStarLock?: () => void;
 }
 
+const NAVIGATION_KEYS = new Set([
+  "ArrowLeft",
+  "ArrowRight",
+  "ArrowUp",
+  "ArrowDown",
+  "Home",
+  "End",
+  "PageUp",
+  "PageDown",
+]);
+
+/**
+ * Whether a keydown aimed at `target` belongs to that form control, so the
+ * app's global key handlers (shortcuts here, arrow-key panning in the
+ * controls) must leave it alone.
+ *
+ * Text-entry controls own every key. Controls that take no text only own the
+ * keys they act on natively (Space on a checkbox, the arrows on a slider or
+ * select), so clicking a layer toggle does not disable the other shortcuts.
+ *
+ * Duck-typed on `tagName`/`type` rather than `instanceof` so it is testable
+ * without a DOM.
+ */
+export function isKeyOwnedByControl(target: EventTarget | null, key: string): boolean {
+  const el = target as Partial<HTMLInputElement> | null;
+  if (!el || typeof el.tagName !== "string") return false;
+  if (el.isContentEditable) return true;
+
+  const activates = key === " " || key === "Enter";
+  switch (el.tagName.toUpperCase()) {
+    case "TEXTAREA":
+      return true;
+    case "SELECT":
+      return activates || NAVIGATION_KEYS.has(key);
+    case "INPUT":
+      break;
+    default:
+      return false;
+  }
+
+  switch (el.type) {
+    case "checkbox":
+    case "button":
+    case "submit":
+    case "reset":
+      return activates;
+    case "radio":
+      return activates || NAVIGATION_KEYS.has(key);
+    case "range":
+      return NAVIGATION_KEYS.has(key);
+    default:
+      // text, search, datetime-local, number, ...
+      return true;
+  }
+}
+
 /**
  * Set up global keyboard shortcuts.
  */
@@ -73,8 +129,9 @@ export function setupKeyboardHandler(options: KeyboardHandlerOptions): void {
   }
 
   window.addEventListener("keydown", (event) => {
-    // Don't trigger shortcuts when typing in input fields
-    if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) {
+    // Don't trigger shortcuts when typing in input fields, or for keys the
+    // focused control uses itself
+    if (isKeyOwnedByControl(event.target, event.key)) {
       return;
     }
 

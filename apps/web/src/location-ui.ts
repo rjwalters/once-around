@@ -2,7 +2,7 @@
  * Location UI management - search, keyboard navigation, geolocation button.
  */
 
-import type { ObserverLocation } from "./location";
+import { isValidLatitude, isValidLongitude, type ObserverLocation } from "./location";
 import type { City } from "./cityData";
 
 export interface LocationUIOptions {
@@ -111,13 +111,18 @@ export function createLocationUI(options: LocationUIOptions): LocationUI {
   function applyManualCoordinates(): void {
     const lat = parseFloat(locationLatInput?.value ?? "");
     const lon = parseFloat(locationLonInput?.value ?? "");
-    if (!isNaN(lat) && !isNaN(lon)) {
-      setLocation({
-        latitude: lat,
-        longitude: lon,
-        name: "Custom",
-      });
+    if (!isValidLatitude(lat) || !isValidLongitude(lon)) {
+      // Rejected (blank or out of range): put the coordinates in use back in
+      // the inputs so they never show a location the sky is not drawn for, and
+      // a stale bad value cannot block a later edit to the other field.
+      updateDisplay(getLocation());
+      return;
     }
+    setLocation({
+      latitude: lat,
+      longitude: lon,
+      name: "Custom",
+    });
   }
 
   function setupEventListeners(): void {
@@ -243,6 +248,16 @@ export function createLocationUI(options: LocationUIOptions): LocationUI {
       const lat = parseFloat(urlLat);
       const lon = parseFloat(urlLon);
       if (!isNaN(lat) && !isNaN(lon)) {
+        // The app writes the current site into the URL (rounded to 4 decimals)
+        // on every location change, so a reload usually carries its own echo.
+        // Keep the saved name and full-precision coordinates in that case.
+        const current = getLocation();
+        if (
+          current.latitude.toFixed(4) === lat.toFixed(4) &&
+          current.longitude.toFixed(4) === lon.toFixed(4)
+        ) {
+          return;
+        }
         setLocation({ latitude: lat, longitude: lon, name: "URL Location" });
       }
     }

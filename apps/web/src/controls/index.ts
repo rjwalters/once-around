@@ -21,6 +21,7 @@ import {
   horizontalToEquatorial,
 } from "./coordinates";
 import { easeInOutCubic, easeInOutQuad } from "./animation";
+import { isKeyOwnedByControl } from "../keyboard-handler";
 
 // Re-export types for convenience
 export type { CameraState, ViewMode, CelestialControls } from "./types";
@@ -40,6 +41,7 @@ export function createCelestialControls(
   let dragStartY = 0;
 
   // FOV zoom settings
+  // Keep in sync with URL_MIN_FOV / URL_MAX_FOV in url-state.ts (share links).
   const minFov = 0.001; // Allow deep zoom for resolving Pluto and other small bodies
   const maxFov = 100;
   const zoomSpeed = 0.15; // Multiplicative zoom: each wheel tick changes FOV by 15%
@@ -432,6 +434,8 @@ export function createCelestialControls(
 
   function onKeyDown(event: KeyboardEvent): void {
     if (!inputEnabled) return;
+    // Leave the arrows to a focused form control (caret, slider, date segment)
+    if (isKeyOwnedByControl(event.target, event.key)) return;
     let angleX = 0;
     let angleY = 0;
 

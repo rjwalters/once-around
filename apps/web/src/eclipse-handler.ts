@@ -149,6 +149,25 @@ export function createEclipseHandler(options: EclipseHandlerOptions): () => void
   // The path currently shown in the banner, used by the navigate button.
   let activePath: EclipsePath | null = null;
 
+  // Turn the camera to the Sun as seen by the current observer and write the
+  // Sun-Moon separation for that site into the banner. Both depend on where
+  // the observer stands, so this runs after every move of the observer.
+  const aimAtSun = (durationMs: number): void => {
+    const bodyPos = getBodyPositions();
+    const sunPos = bodyPos.get("Sun");
+    if (!sunPos) return;
+    const sunRaDec = positionToRaDec(sunPos);
+    animateToRaDec(sunRaDec.ra, sunRaDec.dec, durationMs);
+
+    if (bodyPos.get("Moon")) {
+      const separation = calculateSunMoonSeparation(bodyPos);
+      const sepEl = document.getElementById("eclipse-banner-sep");
+      if (sepEl && separation !== null) {
+        sepEl.textContent = separation.toFixed(2);
+      }
+    }
+  };
+
   // Wire the "navigate to path" button once. It reads the active path and the
   // current observer at click time so it always acts on the shown eclipse.
   const navBtn = document.getElementById("eclipse-navigate-btn");
@@ -164,6 +183,9 @@ export function createEclipseHandler(options: EclipseHandlerOptions): () => void
       longitude: nearest.lon,
       name: `${activePath.label} center line`,
     });
+    // In Topocentric view the camera keeps its altitude and azimuth when the
+    // observer moves, which swings it off the Sun; look at it again from here.
+    aimAtSun(1000);
     // Refresh the readouts/map against the new observer location.
     renderPathSection(activePath, getObserverLocation());
   });
@@ -213,23 +235,7 @@ export function createEclipseHandler(options: EclipseHandlerOptions): () => void
       });
 
       // Body positions at the eclipse instant (for camera + banner readout)
-      const bodyPos = getBodyPositions();
-      const sunPos = bodyPos.get("Sun");
-      const moonPos = bodyPos.get("Moon");
-
-      if (sunPos) {
-        const sunRaDec = positionToRaDec(sunPos);
-        animateToRaDec(sunRaDec.ra, sunRaDec.dec, 1000);
-
-        // Update eclipse banner with separation
-        if (moonPos) {
-          const separation = calculateSunMoonSeparation(bodyPos);
-          const sepEl = document.getElementById("eclipse-banner-sep");
-          if (sepEl && separation !== null) {
-            sepEl.textContent = separation.toFixed(2);
-          }
-        }
-      }
+      aimAtSun(1000);
 
       // Show eclipse info banner (must come after setObservationTime, which
       // hides it for ordinary time changes)

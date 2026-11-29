@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as THREE from "three";
 import videoCatalog from "../public/videos.json";
-import { createVideoMarkersLayer, type VideoPlacement } from "./videos";
+import { createVideoMarkersLayer, matchVideoToBody, type VideoPlacement } from "./videos";
+import { BODY_NAMES, MINOR_BODY_NAMES } from "./body-positions";
 import { createSearchUI } from "./search-ui";
 import { positionToRaDec, raDecToPosition } from "./geometry/coordinates";
 
@@ -72,6 +73,63 @@ describe("video positions", () => {
 
     // A near-Earth asteroid without a runtime model must not get a frozen marker.
     expect(videoCatalog.some((video) => video.id === "Y3xnBHMMkI8")).toBe(false);
+  });
+
+  it("puts each grouped label beside the arc slice that opens its video", async () => {
+    const scene = new THREE.Scene();
+    let ready!: () => void;
+    const populated = new Promise<void>((resolve) => { ready = resolve; });
+    const layer = createVideoMarkersLayer(scene, () => {}, positions(0), ready);
+    await populated;
+    // Re-place labels exactly (the initial layout also applies label repulsion).
+    layer.updateMovingPositions(positions(50));
+
+    const centroid = new THREE.Vector3();
+    const vertex = new THREE.Vector3();
+    for (const id of ["pk95qpndSVM", "Uypw6qHt_JA", "3eoqEq-5x-c", "pkykYCDRdKk", "another-sedna-video"]) {
+      const marker = layer.markers.get(id)!;
+      marker.updateMatrixWorld(true);
+      const vertices = marker.geometry.getAttribute("position");
+      centroid.set(0, 0, 0);
+      for (let i = 0; i < vertices.count; i++) {
+        centroid.add(vertex.fromBufferAttribute(vertices, i).applyMatrix4(marker.matrixWorld));
+      }
+      const sliceDirection = centroid.divideScalar(vertices.count).sub(marker.position).normalize();
+      const labelDirection = layer.labels.get(id)!.position.clone().sub(marker.position).normalize();
+      expect(labelDirection.dot(sliceDirection)).toBeGreaterThan(0.95);
+    }
+  });
+
+  it("does not select a marker that is hidden behind something", async () => {
+    const scene = new THREE.Scene();
+    let ready!: () => void;
+    const populated = new Promise<void>((resolve) => { ready = resolve; });
+    const layer = createVideoMarkersLayer(scene, () => {}, positions(0), ready);
+    await populated;
+
+    const hidden = layer.markers.get("yyeWHCWMjwM")!;
+    const behind = layer.markers.get("u91Em5m8u6U")!;
+    const raycaster = new THREE.Raycaster();
+    vi.spyOn(raycaster, "intersectObjects").mockReturnValue([
+      { object: hidden, distance: 1, point: hidden.position.clone() },
+      { object: behind, distance: 2, point: behind.position.clone() },
+    ]);
+    expect(layer.getVideoAtPosition(raycaster)!.id).toBe("yyeWHCWMjwM");
+    expect(layer.getVideoAtPosition(raycaster, () => false)!.id).toBe("yyeWHCWMjwM");
+    expect(layer.getVideoAtPosition(raycaster, (p) => p === hidden.position)!.id).toBe("u91Em5m8u6U");
+    expect(layer.getVideoAtPosition(raycaster, () => true)).toBeNull();
+  });
+
+  it("matches every moving catalog video that names a modelled body", () => {
+    expect(matchVideoToBody("Asteroid Bennu")).toBe("Bennu");
+    expect(matchVideoToBody("Asteroid Apophis")).toBe("Apophis");
+    expect(matchVideoToBody("Huamea")).toBe("Haumea");
+
+    const modelled = [...BODY_NAMES, ...MINOR_BODY_NAMES].filter((name) => name !== "Sun" && name !== "Moon");
+    for (const video of videoCatalog.filter((v) => v.moving)) {
+      const named = modelled.find((body) => new RegExp(`\\b${body}\\b`, "i").test(video.object));
+      if (named) expect(matchVideoToBody(video.object), video.object).toBe(named);
+    }
   });
 
   it("searches body features at the current position while fixed videos keep their catalog position", () => {
