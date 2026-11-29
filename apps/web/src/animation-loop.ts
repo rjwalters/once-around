@@ -35,6 +35,7 @@ export interface AnimationLoopDependencies {
       date: Date
     ) => void;
     getSatellitePosition: (index: number, engine: SkyEngine) => { x: number; y: number; z: number } | null;
+    setHubbleEarthAvailable: (available: boolean) => void;
     updateEarthPosition: (nadir: THREE.Vector3) => void;
     updateEarthRotation: (date: Date, longitude: number) => void;
     updateEarthSunDirection: (sunPos: THREE.Vector3) => void;
@@ -72,6 +73,11 @@ export interface AnimationLoopDependencies {
     hold: (controlsAnimating: boolean) => void;
     renderOverlay: () => void;
   };
+  /**
+   * Called once each time Hubble view finds the loaded ephemeris does not cover
+   * the current date (not per frame), so the UI can say why Earth is hidden.
+   */
+  onHubblePositionUnavailable?: () => void;
 }
 
 export function createAnimationLoop(deps: AnimationLoopDependencies): () => void {
@@ -87,7 +93,13 @@ export function createAnimationLoop(deps: AnimationLoopDependencies): () => void
     renderScheduler,
     isARModeEnabled,
     guideStar,
+    onHubblePositionUnavailable,
   } = deps;
+
+  // Hubble's ephemeris is loaded but does not cover the current date, and the
+  // user has already been told. Reset whenever the position is known again or
+  // Hubble view is left, so each new out-of-range spell is reported once.
+  let hubbleUnavailableNotified = false;
 
   // Pre-allocated vectors reused every frame to avoid per-frame GC pressure.
   // updateHorizonZenith copies the value, so reusing this instance is safe.
@@ -159,7 +171,15 @@ export function createAnimationLoop(deps: AnimationLoopDependencies): () => void
         // (x = -x, y = z, z = y, as rustToThreeJS does) before negating.
         const nadir = hubbleNadir.set(hubblePos.x, -hubblePos.z, -hubblePos.y).normalize();
         renderer.updateEarthPosition(nadir);
+        hubbleUnavailableNotified = false;
+      } else if (!hubbleUnavailableNotified && engine.has_satellite_ephemeris(1)) {
+        // Loaded but out of range (as opposed to still loading): say so once.
+        hubbleUnavailableNotified = true;
+        onHubblePositionUnavailable?.();
       }
+      // With no position Earth would stay frozen at its last (or default)
+      // nadir, so the renderer hides it and its overlays until one is known.
+      renderer.setHubbleEarthAvailable(hubblePos !== null);
       renderer.updateEarthRotation(currentDate, location.longitude);
 
       // Update Sun direction for day/night terminator. Read the Sun from the
@@ -177,6 +197,8 @@ export function createAnimationLoop(deps: AnimationLoopDependencies): () => void
 
       // Hide video markers occluded by Earth
       videoMarkers.updateOcclusion(renderer.isOccludedByEarth);
+    } else {
+      hubbleUnavailableNotified = false;
     }
 
     // Update deep fields visibility based on current FOV

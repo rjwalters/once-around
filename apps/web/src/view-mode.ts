@@ -100,7 +100,7 @@ export function createViewModeManager(options: ViewModeManagerOptions): ViewMode
     updateTopocentricParamsForTime(getCurrentDate());
   }
 
-  function updateUI(mode: ViewMode): void {
+  function updateUI(mode: ViewMode, autoHorizon = true): void {
     geocentricBtn?.classList.toggle("active", mode === 'geocentric');
     topocentricBtn?.classList.toggle("active", mode === 'topocentric');
     hubbleBtn?.classList.toggle("active", mode === 'hubble');
@@ -125,8 +125,11 @@ export function createViewModeManager(options: ViewModeManagerOptions): ViewMode
       }
     }
 
-    // Auto-toggle horizon based on mode (only in topocentric)
-    onHorizonChange(mode === 'topocentric');
+    // Auto-toggle horizon based on mode (only in topocentric). Skipped on the
+    // initial update so the saved horizon choice survives a reload.
+    if (autoHorizon) {
+      onHorizonChange(mode === 'topocentric');
+    }
   }
 
   function updateButtonsDisabled(): void {
@@ -308,7 +311,7 @@ export function createViewModeManager(options: ViewModeManagerOptions): ViewMode
     onJWSTModeChange?.(true);
     onScintillationChange?.(false);
   }
-  updateUI(currentMode);
+  updateUI(currentMode, false);
 
   return {
     getMode: () => currentMode,

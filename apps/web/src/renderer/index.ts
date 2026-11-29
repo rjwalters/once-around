@@ -72,6 +72,12 @@ export interface SkyRenderer {
    */
   setObserverSatellite(index: number | null): boolean;
   setHubbleMode(enabled: boolean): void;
+  /**
+   * Tell the renderer whether Hubble's position is known for the current date.
+   * While it is not, Earth and its overlays stay hidden in Hubble mode.
+   * Cheap no-op when unchanged, so it is safe to call every rendered frame.
+   */
+  setHubbleEarthAvailable(available: boolean): void;
   updateEarthPosition(nadirDirection: THREE.Vector3): void;
   updateEarthRotation(date: Date, longitudeDeg: number): void;
   updateEarthSunDirection(sunPosition: THREE.Vector3): void;
@@ -80,6 +86,8 @@ export interface SkyRenderer {
   isOccludedByEarth(position: THREE.Vector3): boolean;
   // JWST mode methods
   setJWSTMode(enabled: boolean): void;
+  /** Show/hide the JWST Sun/Earth/Moon layer without leaving JWST mode. */
+  setJWSTBodiesVisible(visible: boolean): void;
   updateJWST(fov: number, sunPosition: THREE.Vector3, moonPosition: THREE.Vector3, currentDate: Date): void;
   /** Get Earth's position in JWST mode (for search). Returns null if not in JWST mode. */
   getEarthPositionJWST(): { x: number; y: number; z: number } | null;
@@ -173,6 +181,8 @@ export function createRenderer(
   let satellitesEnabled = true;
   let constellationStarMapInitialized = false;
   let hubbleModeEnabled = false;
+  // False while Hubble's ephemeris gives no position for the current date.
+  let hubbleEarthAvailable = true;
   let jwstModeEnabled = false;
   let lastUpdateTime = performance.now();
   let currentDsoMagLimit = 6.5; // Default DSO magnitude limit
@@ -372,12 +382,26 @@ export function createRenderer(
 
   function setHubbleMode(enabled: boolean): void {
     hubbleModeEnabled = enabled;
-    earthLayer.setVisible(enabled);
     // Hide ground when in Hubble mode
     if (enabled) {
       groundLayer.setVisible(false);
-    } else {
-      // When exiting Hubble mode, reset all label visibility that may have been
+    }
+    applyHubbleEarth();
+  }
+
+  function setHubbleEarthAvailable(available: boolean): void {
+    if (available === hubbleEarthAvailable) return;
+    hubbleEarthAvailable = available;
+    if (hubbleModeEnabled) applyHubbleEarth();
+  }
+
+  // Earth (and what depends on it) is drawn only while Hubble mode is on AND
+  // Hubble's position is known; without a position its placement is meaningless.
+  function applyHubbleEarth(): void {
+    const enabled = hubbleModeEnabled && hubbleEarthAvailable;
+    earthLayer.setVisible(enabled);
+    if (!enabled) {
+      // When Earth goes away, reset all label visibility that may have been
       // hidden by Earth occlusion
       labelsGroup.traverse((obj) => {
         if (obj === labelsGroup) return;
@@ -407,6 +431,12 @@ export function createRenderer(
     // Hide ground when in JWST mode
     if (enabled) {
       groundLayer.setVisible(false);
+    }
+  }
+
+  function setJWSTBodiesVisible(visible: boolean): void {
+    if (jwstModeEnabled) {
+      jwstLayer.setVisible(visible);
     }
   }
 
@@ -601,7 +631,9 @@ export function createRenderer(
     updateHorizonZenith,
     setObserverSatellite,
     setHubbleMode,
+    setHubbleEarthAvailable,
     setJWSTMode,
+    setJWSTBodiesVisible,
     updateJWST,
     getEarthPositionJWST,
     getSunPosition,
