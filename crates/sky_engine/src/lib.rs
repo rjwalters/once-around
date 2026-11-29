@@ -13,7 +13,10 @@ use sky_engine_core::{
         CelestialBody, Planet, compute_all_body_positions_with_ctx, compute_moon_position_full,
         compute_planet_position_full, compute_sun_position,
     },
-    satellites::{SatelliteEphemeris, SatelliteId, compute_satellite_position},
+    satellites::{
+        SatelliteEphemeris, SatelliteId, compute_satellite_position,
+        compute_satellite_position_geocentric,
+    },
     time::SkyTime,
     time_context::TimeContext,
 };
@@ -54,6 +57,9 @@ pub struct SkyEngine {
     // Observer location for topocentric corrections
     observer_lat_rad: f64, // Latitude in radians (positive = North)
     observer_lon_rad: f64, // Longitude in radians (positive = East)
+    // When false the observer sits at Earth's centre: no lunar parallax and
+    // satellites are drawn along their geocentric position vectors.
+    observer_parallax: bool,
 
     // Output buffers (owned by Rust, read by JS)
     stars_pos: Vec<f32>,  // x,y,z,x,y,z,... unit vectors (magnitude-filtered)
@@ -211,6 +217,7 @@ impl SkyEngine {
             mag_limit: 6.5, // Default: dark sky (naked eye limit)
             observer_lat_rad: default_lat_deg * PI / 180.0,
             observer_lon_rad: default_lon_deg * PI / 180.0,
+            observer_parallax: true,
             stars_pos: vec![0.0; star_count * 3],
             stars_meta: vec![0.0; star_count * 4], // vmag, bv, id, padding
             bodies_pos: vec![0.0; 9 * 3], // Sun, Moon, Mercury, Venus, Mars, Jupiter, Saturn, Uranus, Neptune
@@ -268,6 +275,26 @@ impl SkyEngine {
     pub fn set_observer_location(&mut self, lat_deg: f64, lon_deg: f64) {
         self.observer_lat_rad = lat_deg * PI / 180.0;
         self.observer_lon_rad = lon_deg * PI / 180.0;
+    }
+
+    /// Choose where the rendered sky is seen from.
+    ///
+    /// `true` (the default) places the observer on Earth's surface at the
+    /// location given to `set_observer_location`: the Moon gets its topocentric
+    /// parallax shift and satellites are seen from that site. `false` places the
+    /// observer at Earth's centre, so neither depends on the location.
+    ///
+    /// Only the per-frame position buffers are affected. Pass prediction,
+    /// rise/set and altitude queries always describe the surface observer.
+    /// Call `recompute()` afterwards to refresh the buffers.
+    pub fn set_observer_parallax(&mut self, enabled: bool) {
+        self.observer_parallax = enabled;
+    }
+
+    /// Whether positions are computed for the surface observer (see
+    /// `set_observer_parallax`).
+    pub fn observer_parallax(&self) -> bool {
+        self.observer_parallax
     }
 
     /// Get the observer's latitude in degrees.
@@ -442,7 +469,7 @@ impl SkyEngine {
         let gmst = ctx.gmst;
 
         for (i, body_pos) in positions.iter().enumerate() {
-            let direction = if i == 1 {
+            let direction = if i == 1 && self.observer_parallax {
                 // Moon (index 1): Apply topocentric parallax correction
                 // This can shift the Moon's position by up to ~1° depending on observer location
                 let (ra, dec) =
@@ -515,13 +542,18 @@ impl SkyEngine {
         for (i, ephemeris_opt) in self.satellite_ephemerides.iter().enumerate() {
             let base_idx = i * SATELLITE_FLOATS;
             if let Some(ephemeris) = ephemeris_opt {
-                if let Some(pos) = compute_satellite_position(
-                    ephemeris,
-                    &self.time,
-                    self.observer_lat_rad,
-                    self.observer_lon_rad,
-                    0.0, // Observer height (km), assume sea level
-                ) {
+                let pos = if self.observer_parallax {
+                    compute_satellite_position(
+                        ephemeris,
+                        &self.time,
+                        self.observer_lat_rad,
+                        self.observer_lon_rad,
+                        0.0, // Observer height (km), assume sea level
+                    )
+                } else {
+                    compute_satellite_position_geocentric(ephemeris, &self.time)
+                };
+                if let Some(pos) = pos {
                     let (x, y, z) = pos.direction.to_f32();
                     self.satellites_pos[base_idx] = x;
                     self.satellites_pos[base_idx + 1] = y;
@@ -2282,5 +2314,68 @@ mod tests {
             alt.is_finite() && (-90.0..=90.0).contains(&alt),
             "sun altitude: {alt}"
         );
+    }
+
+    /// With the observer at Earth's centre, the Moon and satellites must stop
+    /// depending on the surface location, and the Moon must sit on its
+    /// geocentric direction rather than the parallax-shifted one.
+    #[test]
+    fn earth_centre_observer_ignores_surface_location() {
+        fn dir(buf: &[f32], i: usize) -> [f64; 3] {
+            [buf[i] as f64, buf[i + 1] as f64, buf[i + 2] as f64]
+        }
+        fn sep_deg(a: [f64; 3], b: [f64; 3]) -> f64 {
+            let dot = a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+            dot.clamp(-1.0, 1.0).acos().to_degrees()
+        }
+
+        let mut engine = engine_with_iss();
+        engine.time = SkyTime::from_jd(2461058.5); // 2026-01-18 00:00 UTC, inside the fixture
+        assert!(
+            engine.observer_parallax(),
+            "surface observer is the default"
+        );
+
+        // Surface observer: the Moon moves with location (parallax up to ~1 deg).
+        engine.set_observer_location(60.0, 10.0);
+        engine.recompute();
+        let moon_north = dir(&engine.bodies_pos, 3);
+        engine.set_observer_location(-45.0, -120.0);
+        engine.recompute();
+        let moon_south = dir(&engine.bodies_pos, 3);
+        let surface_shift = sep_deg(moon_north, moon_south);
+        assert!(
+            surface_shift > 0.05 && surface_shift < 2.1,
+            "surface Moon should shift with location: {surface_shift}"
+        );
+
+        // Earth-centre observer: same direction for any location.
+        engine.set_observer_parallax(false);
+        engine.recompute();
+        let moon_a = dir(&engine.bodies_pos, 3);
+        let iss_a = dir(&engine.satellites_pos, 0);
+        engine.set_observer_location(60.0, 10.0);
+        engine.recompute();
+        let moon_b = dir(&engine.bodies_pos, 3);
+        let iss_b = dir(&engine.satellites_pos, 0);
+        assert_eq!(moon_a, moon_b);
+        assert_eq!(iss_a, iss_b);
+
+        // The geocentric Moon lies within the parallax limit of both surface views.
+        for surface in [moon_north, moon_south] {
+            let shift = sep_deg(moon_a, surface);
+            assert!(shift < 1.05, "parallax exceeds the lunar limit: {shift}");
+        }
+
+        // The ISS is a unit direction with no horizon to hide behind.
+        let norm = (iss_a[0] * iss_a[0] + iss_a[1] * iss_a[1] + iss_a[2] * iss_a[2]).sqrt();
+        assert!((norm - 1.0).abs() < 1e-5, "ISS direction not unit: {norm}");
+        assert!(engine.satellite_above_horizon(0));
+
+        // Sun and planets are unaffected by the switch.
+        let sun_geo = dir(&engine.bodies_pos, 0);
+        engine.set_observer_parallax(true);
+        engine.recompute();
+        assert_eq!(sun_geo, dir(&engine.bodies_pos, 0));
     }
 }

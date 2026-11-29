@@ -67,6 +67,14 @@ export function createCelestialControls(
   let topoAzimuth = 0;
   let topoAltitude = (30 * Math.PI) / 180;
   const arQuaternion = new THREE.Quaternion();
+
+  // Topocentric target tracking: an RA/Dec target the camera keeps following
+  // as the sky turns (time or location changes). Used by tours, whose keyframes
+  // aim at a sky position while they also change the time, so the alt/az worked
+  // out when the move starts is stale by the time it ends.
+  let hasTrackedTarget = false;
+  let trackedRa = 0;
+  let trackedDec = 0;
   let hasARQuaternion = false;
 
   // Geocentric mode state (RA/Dec in radians to prevent roll accumulation)
@@ -203,6 +211,7 @@ export function createCelestialControls(
   // ---------------------------------------------------------------------------
 
   function applyRotation(angleX: number, angleY: number): void {
+    hasTrackedTarget = false;
     if (viewMode === "topocentric") {
       // Negate angleX so dragging right moves stars right (matches geocentric behavior)
       topoAzimuth = (topoAzimuth - angleX + 2 * Math.PI) % (2 * Math.PI);
@@ -525,6 +534,7 @@ export function createCelestialControls(
   // ---------------------------------------------------------------------------
 
   function lookAtRaDec(ra: number, dec: number): void {
+    hasTrackedTarget = false;
     if (viewMode === "topocentric") {
       // In topocentric mode, convert RA/Dec to Alt/Az to keep horizon horizontal
       const lstDeg = (topoLST * 180) / Math.PI;
@@ -547,8 +557,10 @@ export function createCelestialControls(
   function animateToRaDec(
     ra: number,
     dec: number,
-    durationMs: number = 1000
+    durationMs: number = 1000,
+    track: boolean = false
   ): void {
+    hasTrackedTarget = false;
     if (viewMode === "topocentric") {
       // In topocentric mode, convert RA/Dec to Alt/Az and animate there
       // to keep the horizon horizontal
@@ -559,6 +571,11 @@ export function createCelestialControls(
         'LST:', lstDeg.toFixed(2), 'Lat:', latDeg.toFixed(2),
         '-> Alt:', altAz.altitude.toFixed(2), 'Az:', altAz.azimuth.toFixed(2));
       animateToAltAz(altAz.altitude, altAz.azimuth, durationMs);
+      if (track) {
+        hasTrackedTarget = true;
+        trackedRa = ra;
+        trackedDec = dec;
+      }
       return;
     }
 
@@ -642,6 +659,7 @@ export function createCelestialControls(
    * Forces topocentric mode if not already in it.
    */
   function setAltAz(altitudeDeg: number, azimuthDeg: number): void {
+    hasTrackedTarget = false;
     // AR mode should work in topocentric coordinates
     if (viewMode !== "topocentric") {
       viewMode = "topocentric";
@@ -667,6 +685,7 @@ export function createCelestialControls(
   function setARQuaternion(quaternion: THREE.Quaternion): void {
     arQuaternion.copy(quaternion);
     hasARQuaternion = true;
+    hasTrackedTarget = false;
     isCorrectingRoll = false;
     if (viewMode !== "topocentric") {
       viewMode = "topocentric";
@@ -732,6 +751,7 @@ export function createCelestialControls(
 
   function setViewMode(mode: ViewMode): void {
     if (mode === viewMode) return;
+    hasTrackedTarget = false;
 
     const previousMode = viewMode;
 
@@ -777,8 +797,42 @@ export function createCelestialControls(
 
     if (viewMode === "topocentric") {
       if (hasARQuaternion) setARQuaternion(arQuaternion);
-      else updateTopocentricCamera();
+      else {
+        followTrackedTarget();
+        updateTopocentricCamera();
+      }
     }
+  }
+
+  /**
+   * Re-aim at the tracked RA/Dec target for the current time and location:
+   * retarget a running alt/az move, or hold the target once it has arrived.
+   */
+  function followTrackedTarget(): void {
+    if (!hasTrackedTarget) return;
+    const altAz = equatorialToHorizontal(
+      trackedRa,
+      trackedDec,
+      (topoLST * 180) / Math.PI,
+      (topoLatitude * 180) / Math.PI,
+      topoJulianDate
+    );
+    const alt = (altAz.altitude * Math.PI) / 180;
+    const az = (altAz.azimuth * Math.PI) / 180;
+    if (altAzIsAnimating) {
+      let azDiff = (az - altAzAnimStartAz) % (2 * Math.PI);
+      if (azDiff > Math.PI) azDiff -= 2 * Math.PI;
+      if (azDiff < -Math.PI) azDiff += 2 * Math.PI;
+      altAzAnimTargetAlt = alt;
+      altAzAnimTargetAz = altAzAnimStartAz + azDiff;
+    } else {
+      topoAltitude = alt;
+      topoAzimuth = ((az % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
+    }
+  }
+
+  function clearTrackedTarget(): void {
+    hasTrackedTarget = false;
   }
 
   function getAltAz(): { altitude: number; azimuth: number } | null {
@@ -800,6 +854,7 @@ export function createCelestialControls(
     azimuth: number,
     durationMs: number = 1000
   ): void {
+    hasTrackedTarget = false;
     if (viewMode !== "topocentric") {
       const lstDeg = (topoLST * 180) / Math.PI;
       const latDeg = (topoLatitude * 180) / Math.PI;
@@ -845,6 +900,7 @@ export function createCelestialControls(
     setARQuaternion,
     setEnabled,
     setARMode,
+    clearTrackedTarget,
     setViewMode,
     getViewMode,
     setTopocentricParams,

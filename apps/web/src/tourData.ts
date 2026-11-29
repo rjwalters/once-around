@@ -19,6 +19,7 @@ export const ECLIPSE_2024_TOUR: TourDefinition = {
   id: 'eclipse-2024',
   name: '2024 Total Solar Eclipse',
   description: 'Watch the April 8, 2024 eclipse from Dallas, Texas',
+  viewMode: 'topocentric',  // An eclipse is seen from a place on the surface
   keyframes: [
     {
       // Start: 45 minutes before totality, wide view
@@ -158,6 +159,7 @@ export const HISTORICAL_ECLIPSES_TOUR: TourDefinition = {
   id: 'historical-eclipses',
   name: 'Historical Eclipses',
   description: 'Two eclipses that changed history: 585 BCE (ended a war) and 1919 (confirmed relativity)',
+  viewMode: 'topocentric',  // Eclipses are seen from a place on the surface
   keyframes: [
     // ---- Act 1: 585 BCE - The Eclipse of Thales (Battle of the Halys) ----
     {
