@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- "About Paul" button beside the videos checkbox, opening Paul Fellows' biography (from his YouTube channel, lightly copy-edited)
 - Rise/set times panel for the Sun, Moon, and planets in topocentric mode (#81)
 - Periodic minor-body element refresh machinery: a Horizons-backed rewrite script plus a quarterly workflow that opens a refresh PR when osculating elements drift (#80)
 - AR alignment check (`/test.html`): rear-camera Moon/Sun captures recording signed altitude/azimuth error and great-circle separation, with JSON copy/download (GPS coordinates omitted by default) (#125)
