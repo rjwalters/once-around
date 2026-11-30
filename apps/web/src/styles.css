@@ -885,6 +885,41 @@ canvas {
   background: rgba(255, 255, 255, 0.05);
 }
 
+/* "About Paul" sits to the right of the videos checkbox */
+.videos-checkbox {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.about-paul-button {
+  width: auto;
+  margin-top: 0;
+  flex-shrink: 0;
+  white-space: nowrap;
+  border-color: rgba(179, 102, 255, 0.45);
+  color: #b366ff;
+}
+
+.about-paul-button:hover {
+  border-color: #b366ff;
+  color: #c98cff;
+  background: rgba(179, 102, 255, 0.08);
+}
+
+.about-section p + p {
+  margin-top: 10px;
+}
+
+.about-postnominals {
+  font-size: 0.6em;
+  font-weight: normal;
+  letter-spacing: 0.04em;
+  opacity: 0.7;
+  white-space: nowrap;
+}
+
 /* About modal */
 .about-modal {
   position: fixed;
@@ -897,12 +932,16 @@ canvas {
   align-items: center;
   justify-content: center;
   z-index: 1000;
-  transition: opacity 0.2s ease;
+  transition: opacity 0.2s ease, visibility 0s;
 }
 
+/* visibility (delayed until the fade ends) takes the closed dialog and its
+   controls out of the tab order and the accessibility tree. */
 .about-modal.hidden {
   opacity: 0;
   pointer-events: none;
+  visibility: hidden;
+  transition: opacity 0.2s ease, visibility 0s linear 0.2s;
 }
 
 .about-content {

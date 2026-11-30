@@ -1092,6 +1092,13 @@ async function main(): Promise<void> {
     document.getElementById("about-close")
   );
 
+  // About Paul Fellows modal (his biography, beside the videos checkbox)
+  setupSimpleModal(
+    document.getElementById("about-paul-btn"),
+    document.getElementById("about-paul-modal"),
+    document.getElementById("about-paul-close")
+  );
+
   // Help modal (keyboard shortcuts)
   const helpModal = document.getElementById("help-modal");
   const helpSections = document.getElementById("help-modal-sections");

@@ -25,21 +25,27 @@ export function hideModal(modal: HTMLElement | null): void {
 export function setupModalClose(
   modal: HTMLElement | null,
   closeBtn: HTMLElement | null,
-  options: { closeOnEscape?: boolean } = {}
+  options: { closeOnEscape?: boolean; returnFocusTo?: HTMLElement | null } = {}
 ): void {
   if (!modal) return;
 
+  const close = (): void => {
+    hideModal(modal);
+    // Hand focus back to whatever opened the dialog, if it was inside it.
+    if (options.returnFocusTo && modal.contains(document.activeElement)) {
+      options.returnFocusTo.focus();
+    }
+  };
+
   // Close button click
   if (closeBtn) {
-    closeBtn.addEventListener("click", () => {
-      hideModal(modal);
-    });
+    closeBtn.addEventListener("click", close);
   }
 
   // Click on backdrop (outside modal content)
   modal.addEventListener("click", (e) => {
     if (e.target === modal) {
-      hideModal(modal);
+      close();
     }
   });
 
@@ -47,7 +53,7 @@ export function setupModalClose(
   if (options.closeOnEscape !== false) {
     window.addEventListener("keydown", (e) => {
       if (e.key === "Escape" && !modal.classList.contains("hidden")) {
-        hideModal(modal);
+        close();
       }
     });
   }
@@ -68,10 +74,12 @@ export function setupSimpleModal(
   if (openBtn) {
     openBtn.addEventListener("click", () => {
       showModal(modal);
+      // Move focus into the dialog so keyboard and screen-reader users land in it.
+      closeBtn?.focus();
     });
   }
 
-  setupModalClose(modal, closeBtn, options);
+  setupModalClose(modal, closeBtn, { ...options, returnFocusTo: openBtn });
 }
 
 /**
