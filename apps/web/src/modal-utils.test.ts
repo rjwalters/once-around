@@ -47,4 +47,25 @@ describe("setupModalClose", () => {
     press("Escape");
     expect(modal.classList.contains("hidden")).toBe(false);
   });
+
+  it("returns focus to the opener when closing with focus inside the modal", () => {
+    const press = stubWindow();
+    const modal = fakeModal();
+    const inside = {};
+    (modal as unknown as { contains: (n: unknown) => boolean }).contains = (n) => n === inside;
+    const focus = vi.fn();
+    const opener = { focus } as unknown as HTMLElement;
+    setupModalClose(modal, null, { returnFocusTo: opener });
+
+    // Focus elsewhere on the page: closing must not steal it.
+    vi.stubGlobal("document", { activeElement: {} });
+    press("Escape");
+    expect(focus).not.toHaveBeenCalled();
+
+    modal.classList.remove("hidden");
+    vi.stubGlobal("document", { activeElement: inside });
+    press("Escape");
+    expect(modal.classList.contains("hidden")).toBe(true);
+    expect(focus).toHaveBeenCalledTimes(1);
+  });
 });

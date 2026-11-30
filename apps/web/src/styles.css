@@ -932,12 +932,16 @@ canvas {
   align-items: center;
   justify-content: center;
   z-index: 1000;
-  transition: opacity 0.2s ease;
+  transition: opacity 0.2s ease, visibility 0s;
 }
 
+/* visibility (delayed until the fade ends) takes the closed dialog and its
+   controls out of the tab order and the accessibility tree. */
 .about-modal.hidden {
   opacity: 0;
   pointer-events: none;
+  visibility: hidden;
+  transition: opacity 0.2s ease, visibility 0s linear 0.2s;
 }
 
 .about-content {
