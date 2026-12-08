@@ -23,6 +23,8 @@ export interface DeepField {
   positionAngle?: number;
   description: string;     // For info popups
   credit?: string;         // Image credit line
+  releaseDate?: string;    // Public release date, "YYYY-MM-DD" (drives the gallery's "New" badge)
+  sourceUrl?: string;      // Where the image was published
   telescope: "HST" | "JWST" | "Roman";
   category?: "deep_field" | "messier";  // Optional category for filtering
 }
@@ -43,6 +45,7 @@ export const DEEP_FIELD_DATA: DeepField[] = [
     rotationAngle: 0,
     description: "The original Hubble Deep Field, observed in December 1995. This 10-day exposure revealed nearly 3,000 galaxies in a tiny patch of sky in Ursa Major, fundamentally changing our understanding of the early universe.",
     telescope: "HST",
+    releaseDate: "1996-01-15",
   },
 
   // Hubble Ultra Deep Field (2003-2004)
@@ -56,6 +59,7 @@ export const DEEP_FIELD_DATA: DeepField[] = [
     rotationAngle: 0,
     description: "The deepest visible-light image of the cosmos ever taken, accumulated over 400 Hubble orbits between 2003-2004. Located in the constellation Fornax, it contains approximately 10,000 galaxies, with some light having traveled over 13 billion years to reach us.",
     telescope: "HST",
+    releaseDate: "2004-03-09",
   },
 
   // JWST First Deep Field - SMACS 0723 (2022)
@@ -69,6 +73,7 @@ export const DEEP_FIELD_DATA: DeepField[] = [
     rotationAngle: 0,
     description: "The first deep field image from the James Webb Space Telescope, released July 11, 2022. Shows the galaxy cluster SMACS 0723 as it appeared 4.6 billion years ago, with gravitational lensing revealing extremely distant background galaxies from the early universe.",
     telescope: "JWST",
+    releaseDate: "2022-07-11",
   },
 
   // JWST Carina Nebula "Cosmic Cliffs" (2022)
@@ -82,6 +87,7 @@ export const DEEP_FIELD_DATA: DeepField[] = [
     rotationAngle: 0,
     description: "The edge of a star-forming region NGC 3324 in the Carina Nebula, imaged by JWST. These 'Cosmic Cliffs' are about 7 light-years high, with the infrared view revealing previously hidden young stars and jets of material from newborn stars.",
     telescope: "JWST",
+    releaseDate: "2022-07-12",
   },
 
   // JWST Pillars of Creation (2022)
@@ -95,6 +101,7 @@ export const DEEP_FIELD_DATA: DeepField[] = [
     rotationAngle: 0,
     description: "JWST's near-infrared view of the iconic Pillars of Creation in the Eagle Nebula (M16). These towering structures of gas and dust are about 5 light-years tall and are actively forming new stars. The infrared view reveals young stars hidden within the pillars.",
     telescope: "JWST",
+    releaseDate: "2022-10-19",
     category: "deep_field",
   },
 
@@ -120,9 +127,11 @@ export const DEEP_FIELD_DATA: DeepField[] = [
   {
     id: "M104",
     name: "Sombrero Galaxy",
-    ra: 189.998,            // 12h 39m 59.4s
-    dec: -11.623,           // -11° 37' 23"
-    sizeArcmin: 9,          // ~9' x 4', using major axis
+    ra: 189.9969,  // plate-solved image center
+    dec: -11.6231,
+    sizeArcmin: 9.5,
+    heightArcmin: 5.3,
+    positionAngle: 4.8,  // plate-solved (Gaia, astrometry.net)
     textureUrl: "/messier/m104.jpg",
     rotationAngle: 90,      // Nearly edge-on, PA ~90°
     description: "The Sombrero Galaxy (M104) is an unbarred spiral galaxy 31 million light-years away in Virgo. Its distinctive appearance comes from its nearly edge-on orientation, prominent dust lane, and unusually large central bulge containing several hundred billion stars. The galaxy also hosts a supermassive black hole of about 1 billion solar masses.",
@@ -162,9 +171,11 @@ export const DEEP_FIELD_DATA: DeepField[] = [
   {
     id: "M42",
     name: "Orion Nebula",
-    ra: 83.82,              // 5h 35m 17s
-    dec: -5.39,             // -5° 23' 28"
-    sizeArcmin: 65,         // ~85' x 60', using average
+    ra: 83.7898,  // plate-solved image center
+    dec: -5.4146,
+    sizeArcmin: 29.9,
+    heightArcmin: 29.9,
+    positionAngle: 0.1,  // plate-solved (Gaia, astrometry.net)
     textureUrl: "/messier/m42.jpg",
     rotationAngle: 0,
     description: "The Orion Nebula (M42) is the closest massive star-forming region to Earth at 1,344 light-years. Located in Orion's sword, it contains the Trapezium, a tight cluster of young hot stars whose ultraviolet radiation illuminates the surrounding gas. Over 700 stars in various stages of formation have been identified within the nebula.",
@@ -218,9 +229,11 @@ export const DEEP_FIELD_DATA: DeepField[] = [
   {
     id: "M101",
     name: "Pinwheel Galaxy",
-    ra: 210.802,            // 14h 03m 12.6s
-    dec: 54.349,            // +54° 20' 57"
-    sizeArcmin: 29,         // ~29' x 27', nearly face-on
+    ra: 210.7978,  // plate-solved image center
+    dec: 54.3502,
+    sizeArcmin: 13.3,
+    heightArcmin: 10.3,
+    positionAngle: 3.8,  // plate-solved (Gaia, astrometry.net)
     textureUrl: "/messier/m101.jpg",
     rotationAngle: 0,
     description: "The Pinwheel Galaxy (M101) is a face-on spiral galaxy 21 million light-years away in Ursa Major. With a diameter of 170,000 light-years, it is nearly twice the size of the Milky Way. Its asymmetric shape is the result of gravitational interactions with companion galaxies, which have also triggered extensive star formation in its spiral arms.",
@@ -310,9 +323,11 @@ export const DEEP_FIELD_DATA: DeepField[] = [
   {
     id: "M33",
     name: "Triangulum Galaxy",
-    ra: 23.462,             // 1h 33m 51s
-    dec: 30.660,            // +30° 39' 37"
-    sizeArcmin: 62,         // ~62' x 37', third largest in Local Group
+    ra: 23.5010,  // plate-solved image center
+    dec: 30.6685,
+    sizeArcmin: 18.8,
+    heightArcmin: 24.1,
+    positionAngle: 0.1,  // plate-solved (Gaia, astrometry.net)
     textureUrl: "/messier/m33.jpg",
     rotationAngle: 23,      // Position angle ~23°
     description: "The Triangulum Galaxy (M33) is the third-largest member of the Local Group, located 2.7 million light-years away. This face-on spiral is challenging to see with the naked eye but reveals beautiful spiral structure in photographs. It contains NGC 604, one of the largest known star-forming regions.",
@@ -324,9 +339,11 @@ export const DEEP_FIELD_DATA: DeepField[] = [
   {
     id: "M81",
     name: "Bode's Galaxy",
-    ra: 148.888,            // 9h 55m 33s
-    dec: 69.065,            // +69° 03' 55"
-    sizeArcmin: 21,         // ~21' x 10'
+    ra: 148.9440,  // plate-solved image center
+    dec: 69.0674,
+    sizeArcmin: 23.2,
+    heightArcmin: 23.1,
+    positionAngle: 359.8,  // plate-solved (Gaia, astrometry.net)
     textureUrl: "/messier/m81.jpg",
     rotationAngle: 157,     // Position angle ~157°
     description: "Bode's Galaxy (M81) is a grand design spiral galaxy 12 million light-years away in Ursa Major. It forms a famous pair with the nearby starburst galaxy M82. The gravitational interaction between these two galaxies has triggered intense star formation in M82 and enhanced the spiral structure of M81.",
@@ -352,9 +369,11 @@ export const DEEP_FIELD_DATA: DeepField[] = [
   {
     id: "M64",
     name: "Black Eye Galaxy",
-    ra: 194.182,            // 12h 56m 44s
-    dec: 21.683,            // +21° 41'
-    sizeArcmin: 10,         // ~10' x 5'
+    ra: 194.1797,  // plate-solved image center
+    dec: 21.6834,
+    sizeArcmin: 14.5,
+    heightArcmin: 14.5,
+    positionAngle: 358.8,  // plate-solved (Gaia, astrometry.net)
     textureUrl: "/messier/m64.jpg",
     rotationAngle: 112,     // Position angle ~112°
     description: "The Black Eye Galaxy (M64) is named for the spectacular dark band of dust in front of its bright nucleus. Located 17 million light-years away in Coma Berenices, it has an unusual structure where the outer gas rotates opposite to the inner gas and stars, likely the result of a billion-year-old galaxy merger.",
@@ -412,9 +431,11 @@ export const DEEP_FIELD_DATA: DeepField[] = [
   {
     id: "M17",
     name: "Omega Nebula",
-    ra: 275.196,            // 18h 20m 47s
-    dec: -16.172,           // -16° 10' 18"
-    sizeArcmin: 20,         // ~20' x 15'
+    ra: 275.2545,  // plate-solved image center
+    dec: -16.1748,
+    sizeArcmin: 32.9,
+    heightArcmin: 32.9,
+    positionAngle: 358.2,  // plate-solved (Gaia, astrometry.net)
     textureUrl: "/messier/m17.jpg",
     rotationAngle: 0,
     description: "The Omega Nebula (M17), also called the Swan Nebula, is one of the brightest and most massive star-forming regions in our galaxy. Located 5,500 light-years away in Sagittarius, it contains an open cluster of 35 hot young stars whose radiation sculpts and illuminates the surrounding gas and dust.",
@@ -430,12 +451,14 @@ export const DEEP_FIELD_DATA: DeepField[] = [
   {
     id: "LMC",
     name: "Large Magellanic Cloud",
-    ra: 80.894,             // 5h 23m 35s
-    dec: -69.756,           // -69° 45' 22"
-    sizeArcmin: 600,        // ~10° x 9° - one of the largest deep sky objects
+    ra: 82.6498,  // plate-solved image center
+    dec: -66.5716,
+    sizeArcmin: 63.4,
+    heightArcmin: 61.3,
+    positionAngle: 0.1,  // plate-solved (Gaia, astrometry.net)
     textureUrl: "/messier/lmc.jpg",
     rotationAngle: 0,
-    description: "The Large Magellanic Cloud (LMC) is a satellite galaxy of the Milky Way, visible to the naked eye from the Southern Hemisphere. At 163,000 light-years away, it is one of our nearest galactic neighbors. The LMC contains the Tarantula Nebula (30 Doradus), the most active star-forming region in the Local Group.",
+    description: "This one-degree field lies on the northern edge of the Large Magellanic Cloud. The LMC is a satellite galaxy of the Milky Way, visible to the naked eye from the Southern Hemisphere. At 163,000 light-years away, it is one of our nearest galactic neighbors. The LMC contains the Tarantula Nebula (30 Doradus), the most active star-forming region in the Local Group.",
     telescope: "HST",
     category: "messier",
   },
@@ -475,6 +498,8 @@ export const DEEP_FIELD_DATA: DeepField[] = [
     description: "Part of the Nancy Grace Roman Space Telescope's billion-pixel view of the Carina Nebula Complex, centered on the star-forming bubble Gum 31 about 7,500 light-years away. Roman assembled the full mosaic, a preview of its Galactic Plane Survey, in about 9 hours.",
     credit: "NASA, STScI, Caltech/IPAC",
     telescope: "Roman",
+    releaseDate: "2026-12-07",
+    sourceUrl: "https://science.nasa.gov/mission/roman-space-telescope/first-images",
     category: "deep_field",
   },
 
@@ -491,6 +516,8 @@ export const DEEP_FIELD_DATA: DeepField[] = [
     description: "Abell 3128, a cluster of a few hundred galaxies about 800 million light-years away, captured in one of the Roman Space Telescope's first images. The stepped outline traces Roman's wide-field detector array; a single pointing covers more sky than the full Moon.",
     credit: "NASA, Caltech/IPAC, STScI",
     telescope: "Roman",
+    releaseDate: "2026-12-07",
+    sourceUrl: "https://science.nasa.gov/mission/roman-space-telescope/first-images",
     category: "deep_field",
   },
 
@@ -507,6 +534,8 @@ export const DEEP_FIELD_DATA: DeepField[] = [
     description: "The giant galaxy NGC 1316 (Fornax A), 65 million light-years away, with its companion NGC 1317. Roman's single snapshot shows the faint shells and loops left by the galaxy's past mergers.",
     credit: "NASA, STScI, Caltech/IPAC",
     telescope: "Roman",
+    releaseDate: "2026-12-07",
+    sourceUrl: "https://science.nasa.gov/mission/roman-space-telescope/first-images",
     category: "deep_field",
   },
 
@@ -523,6 +552,8 @@ export const DEEP_FIELD_DATA: DeepField[] = [
     description: "Eight Roman Space Telescope fields stitched into a near-infrared mosaic of the Orion Nebula star-forming region, about 1,500 light-years away. The infrared view reveals young stars and planet-forming disks hidden by dust.",
     credit: "NASA, STScI, Caltech/IPAC",
     telescope: "Roman",
+    releaseDate: "2026-12-07",
+    sourceUrl: "https://science.nasa.gov/mission/roman-space-telescope/first-images",
     category: "deep_field",
   },
 
@@ -539,6 +570,8 @@ export const DEEP_FIELD_DATA: DeepField[] = [
     description: "A section of the Roman Space Telescope's survey of the Large Magellanic Cloud's central bar. The full image holds 10 to 15 million stars, including many variable stars, plus background galaxies seen through the satellite galaxy. It took about 28 hours with all eight of Roman's filters.",
     credit: "NASA, STScI, Caltech/IPAC",
     telescope: "Roman",
+    releaseDate: "2026-12-07",
+    sourceUrl: "https://science.nasa.gov/mission/roman-space-telescope/first-images",
     category: "deep_field",
   },
 ];

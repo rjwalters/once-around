@@ -39,6 +39,8 @@ import {
 } from "./body-positions";
 import { setupTourSystem } from "./tour-setup";
 import { setupSearch } from "./search-setup";
+import { setupSkyGallery, type SkyGallery } from "./sky-gallery";
+import { findSkyImage } from "./sky-images";
 import { createAnimationLoop } from "./animation-loop";
 import { createRenderScheduler } from "./render-scheduler";
 import { createGuideStarLock } from "./guide-star";
@@ -162,6 +164,10 @@ async function main(): Promise<void> {
     release: () => void;
   } | null = null;
 
+  // Sky image gallery - set once the deep-field checkbox is wired up, but
+  // referenced earlier by the tour callbacks (a tour can start during init).
+  let skyGalleryRef: SkyGallery | null = null;
+
   // Track current date (set later after initialization)
   let currentDate = new Date();
   let arModeManagerRef: ARModeManager | null = null;
@@ -220,9 +226,15 @@ async function main(): Promise<void> {
     // viewMode, so the view-mode-change release path never fires, and a lingering
     // lock would keep snapping the camera back onto the guide star during the
     // tour's keyframe dwells.
-    onTourStart: () => {
+    onTourStart: (tour) => {
       arModeManagerRef?.disable();
       guideStarLockRef?.release();
+      if (tour.showSkyImages) skyGalleryRef?.showImages();
+    },
+    // Tours that feature sky images open each image's info card on arrival.
+    onSkyImageKeyframe: (imageId) => {
+      const field = findSkyImage(imageId);
+      if (field) skyGalleryRef?.showCard(field);
     },
     // Tours drive the engine clock directly; keep the app clock and the
     // Topocentric sidereal time in step with it.
@@ -664,16 +676,41 @@ async function main(): Promise<void> {
     }
 
     deepFieldsCheckbox.addEventListener("change", () => {
-      renderer.setDeepFieldsVisible(deepFieldsCheckbox.checked);
-      // Update deep fields immediately when toggled on
-      if (deepFieldsCheckbox.checked) {
-        const currentFov = controls.getCameraState().fov;
-        renderer.updateDeepFields(currentFov);
-      }
-      settingsSaver.save({ deepFieldsVisible: deepFieldsCheckbox.checked });
-      requestRender();
+      applyDeepFieldsVisible(deepFieldsCheckbox.checked);
     });
   }
+
+  /** Show/hide the sky image layer, keeping checkbox, settings and frame in step. */
+  function applyDeepFieldsVisible(visible: boolean): void {
+    if (deepFieldsCheckbox) deepFieldsCheckbox.checked = visible;
+    renderer.setDeepFieldsVisible(visible);
+    // Update deep fields immediately when toggled on
+    if (visible) {
+      renderer.updateDeepFields(controls.getCameraState().fov);
+    }
+    settingsSaver.save({ deepFieldsVisible: visible });
+    requestRender();
+  }
+
+  // Sky image gallery, info card, click-to-identify and blink compare
+  const skyGallery = setupSkyGallery({
+    canvas: renderer.renderer.domElement,
+    enableImages: () => {
+      if (!deepFieldsCheckbox?.checked) applyDeepFieldsVisible(true);
+    },
+    animateToRaDec: (ra, dec, ms) => controls.animateToRaDec(ra, dec, ms),
+    animateFov: (fov, ms) => controls.animateFov(fov, ms),
+    setImageOpacity: (opacity) => {
+      renderer.setDeepFieldOpacity(opacity);
+      requestRender();
+    },
+    pickImage: (x, y) => renderer.pickDeepField(x, y),
+    setFocusedImage: (id) => {
+      renderer.setFocusedDeepField(id);
+      requestRender();
+    },
+  });
+  skyGalleryRef = skyGallery;
 
   // Meteor showers checkbox
   const meteorShowersCheckbox = document.getElementById("meteor-showers") as HTMLInputElement | null;
@@ -1077,6 +1114,7 @@ async function main(): Promise<void> {
     getViewMode: () => viewModeManager.getMode(),
     satellitesLoadedPromise,
     onUrlObjectNavigate: (ra, dec) => urlObjectTracker.setTarget(ra, dec),
+    onSkyImageSelected: (name) => skyGallery.focusImage(name),
   });
   searchUI.setupEventListeners();
 
@@ -1215,16 +1253,10 @@ async function main(): Promise<void> {
     },
     toggleDeepFields: () => {
       if (deepFieldsCheckbox) {
-        deepFieldsCheckbox.checked = !deepFieldsCheckbox.checked;
-        renderer.setDeepFieldsVisible(deepFieldsCheckbox.checked);
-        if (deepFieldsCheckbox.checked) {
-          const currentFov = controls.getCameraState().fov;
-          renderer.updateDeepFields(currentFov);
-        }
-        settingsSaver.save({ deepFieldsVisible: deepFieldsCheckbox.checked });
-        requestRender();
+        applyDeepFieldsVisible(!deepFieldsCheckbox.checked);
       }
     },
+    openSkyGallery: () => skyGallery.openGallery(),
     toggleMeteorShowers: () => {
       if (meteorShowersCheckbox) {
         meteorShowersCheckbox.checked = !meteorShowersCheckbox.checked;

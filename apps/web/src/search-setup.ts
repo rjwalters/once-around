@@ -54,6 +54,12 @@ export interface SearchSetupDependencies {
   satellitesLoadedPromise: Promise<void>;
   /** Called with the target when an `?object=` deep link starts its fly-to. */
   onUrlObjectNavigate?: (ra: number, dec: number) => void;
+  /**
+   * Called when a sky image (deep-field) result is chosen. Return true if it
+   * was handled (the gallery frames the image and opens its card); otherwise
+   * search falls back to a plain fly-to.
+   */
+  onSkyImageSelected?: (name: string) => boolean;
 }
 
 export interface SearchSetupResult {
@@ -119,6 +125,7 @@ export function setupSearch(deps: SearchSetupDependencies): SearchSetupResult {
     getSearchIndex: () => searchIndex,
     navigateToResult: (result) => {
       if (navigatingUrlObject) onUrlObjectNavigate?.(result.ra, result.dec);
+      if (result.type === "deep_field" && deps.onSkyImageSelected?.(result.name)) return;
       controls.animateToRaDec(result.ra, result.dec, 1000);
     },
     getPlanetPosition: (name) => {

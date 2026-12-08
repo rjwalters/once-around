@@ -44,7 +44,7 @@ An interactive celestial visualizer for Paul Fellows' excellent [Once Around](ht
 - **FGS guide star lock** (`G`) — lock onto a guide star and track it, telescope-style
 
 ### Deep Sky Objects
-- **34 deep field images** from Hubble, JWST and the Roman Space Telescope at actual sky positions
+- **Sky image gallery** (`I`): 34 Hubble, Webb and Roman Space Telescope images at their real sky positions. Plate-solved images are pinned to the stars at true scale and orientation; pick one to fly there, read its card, and blink it against the bare sky. Includes a guided tour of Roman's first images
 - **DSO markers** for galaxies, nebulae, and star clusters with info popups
 
 ### Satellites & Meteor Showers
@@ -78,7 +78,8 @@ The astronomy engine is regression-tested against **JPL Horizons** reference dat
 | Toggle constellations | `C` |
 | Toggle video markers | `V` |
 | Toggle DSOs | `D` |
-| Toggle deep fields | `F` |
+| Toggle sky images | `F` |
+| Open sky image gallery | `I` |
 | Toggle orbits | `O` |
 | Toggle meteor showers | `M` |
 | Toggle horizon | `H` |

@@ -20,6 +20,7 @@ const EXPECTED_DISPATCH: Record<string, string[]> = {
   toggleOrbits: ["o"],
   toggleDSOs: ["d"],
   toggleDeepFields: ["f"],
+  openSkyGallery: ["i"],
   toggleMeteorShowers: ["m"],
   toggleHorizon: ["h"],
   toggleNightVision: ["r"],

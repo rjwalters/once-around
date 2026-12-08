@@ -25,6 +25,8 @@ export interface DSODataEntry {
   dec: number;
 }
 
+const TELESCOPE_NAMES: Record<string, string> = { HST: "Hubble", JWST: "Webb", Roman: "Roman" };
+
 export interface DeepFieldDataEntry {
   id: string;
   name: string;
@@ -192,7 +194,7 @@ export async function buildSearchIndex(options: SearchIndexOptions): Promise<Sea
     }
   }
 
-  // Add deep field images (Hubble, JWST)
+  // Add sky images (Hubble, Webb, Roman)
   if (deepFieldData) {
     for (const df of deepFieldData) {
       items.push({
@@ -200,7 +202,7 @@ export async function buildSearchIndex(options: SearchIndexOptions): Promise<Sea
         type: "deep_field",
         ra: df.ra,
         dec: df.dec,
-        subtitle: `${df.telescope} Deep Field`,
+        subtitle: `${TELESCOPE_NAMES[df.telescope] ?? df.telescope} image`,
       });
       // Also add by ID for search (e.g., "HDF", "HUDF")
       if (df.id !== df.name) {

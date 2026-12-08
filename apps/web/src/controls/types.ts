@@ -46,6 +46,11 @@ export interface CelestialControls {
    * or manual move) instead of aiming at the alt/az it had when the move began.
    */
   animateToRaDec(ra: number, dec: number, durationMs?: number, track?: boolean): void;
+  /**
+   * Smoothly zoom to `fov` degrees (clamped to the allowed range). Runs
+   * alongside animateToRaDec; any manual zoom or drag cancels it.
+   */
+  animateFov(fov: number, durationMs?: number): void;
   /** Stop following a target set by `animateToRaDec(..., track)`. */
   clearTrackedTarget(): void;
   getCameraState(): CameraState;

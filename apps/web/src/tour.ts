@@ -145,6 +145,13 @@ export interface TourKeyframe {
   /** Optional star property overrides for special effects (e.g., supernovae) */
   starOverrides?: StarOverride[];
 
+  /**
+   * Sky image (deep-field id) to feature at this keyframe: its info card opens
+   * when the keyframe is reached. Tours that use this should set
+   * `showSkyImages` so the image layer is on.
+   */
+  skyImage?: string;
+
   /** Optional observer viewpoint. If not specified, geocentric view is used. */
   viewpoint?: TourViewpoint;
 }
@@ -167,6 +174,9 @@ export interface TourDefinition {
 
   /** Whether tour should loop (default: false) */
   loop?: boolean;
+
+  /** Turn the sky image layer on when the tour starts. */
+  showSkyImages?: boolean;
 
   /** Required view mode for this tour (locks view mode while tour is active) */
   viewMode?: 'geocentric' | 'topocentric' | 'hubble' | 'jwst';

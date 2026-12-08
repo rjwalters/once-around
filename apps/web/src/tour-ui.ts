@@ -3,6 +3,7 @@
  */
 
 import { getTourById, PREDEFINED_TOURS } from "./tourData";
+import { closeMobileMenu } from './mobile-menu';
 import type { TourEngine } from "./tour";
 
 export interface TourUIOptions {
@@ -20,20 +21,6 @@ function getTourIcon(tourId: string): string {
   if (tourId.includes('jupiter') || tourId.includes('saturn')) return '♃';
   if (tourId.includes('halley') || tourId.includes('neowise') || tourId.includes('hale-bopp') || tourId.includes('comet')) return '☄';
   return '✦';
-}
-
-/**
- * Close mobile menu if open.
- */
-function closeMobileMenu(): void {
-  const controlsPanel = document.getElementById('controls');
-  const panelToggleCollapsed = document.getElementById('panel-toggle-collapsed');
-  if (controlsPanel && window.innerWidth <= 600) {
-    controlsPanel.classList.remove('expanded');
-    if (panelToggleCollapsed) {
-      panelToggleCollapsed.textContent = '☰';
-    }
-  }
 }
 
 /**

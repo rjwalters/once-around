@@ -17,6 +17,7 @@ export interface KeyboardHandlerOptions {
   toggleOrbits: () => void;
   toggleDSOs: () => void;
   toggleDeepFields: () => void;
+  openSkyGallery?: () => void;
   toggleMeteorShowers: () => void;
   toggleNightVision: () => void;
   toggleHorizon: () => void;
@@ -103,6 +104,7 @@ export function setupKeyboardHandler(options: KeyboardHandlerOptions): void {
     toggleOrbits: options.toggleOrbits,
     toggleDSOs: options.toggleDSOs,
     toggleDeepFields: options.toggleDeepFields,
+    openSkyGallery: options.openSkyGallery,
     toggleMeteorShowers: options.toggleMeteorShowers,
     toggleNightVision: options.toggleNightVision,
     toggleHorizon: options.toggleHorizon,

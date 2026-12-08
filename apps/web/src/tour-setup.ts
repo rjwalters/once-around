@@ -1,4 +1,4 @@
-import { createTourEngine, type TourPlaybackState, type TargetBody, type TourViewpoint, type StarOverride } from "./tour";
+import { createTourEngine, type TourPlaybackState, type TargetBody, type TourViewpoint, type StarOverride, type TourDefinition } from "./tour";
 import { getSpacecraftPosition } from "./spacecraftPositions";
 import { applyTimeToEngine } from "./ui";
 import { formatDatetimeLocal } from "./time-controls";
@@ -90,7 +90,9 @@ export interface TourSetupDependencies {
    * release the FGS guide-star lock so it does not fight the tour's programmatic
    * camera moves during keyframe dwells.
    */
-  onTourStart?: () => void;
+  onTourStart?: (tour: TourDefinition) => void;
+  /** Invoked when a keyframe that features a sky image is reached. */
+  onSkyImageKeyframe?: (imageId: string) => void;
   /**
    * Invoked whenever the tour applies a new simulation time to the engine.
    * The host keeps its own clock and the Topocentric sidereal time in step,
@@ -124,6 +126,7 @@ export function setupTourSystem(deps: TourSetupDependencies): TourSetupResult {
     getDefaultLocation,
     getMagnitude,
     onTourStart,
+    onSkyImageKeyframe,
     onTimeChange,
     onTourEnd,
   } = deps;
@@ -131,6 +134,8 @@ export function setupTourSystem(deps: TourSetupDependencies): TourSetupResult {
   // Whether a tour has started and not yet ended (stop() can also be called
   // with no tour running, which must not count as a tour ending).
   let tourRunning = false;
+  // Last keyframe announced to onSkyImageKeyframe (reset per tour).
+  let lastKeyframeIndex = -1;
 
   // Throttle expensive engine work during animated transitions to ~15Hz. The
   // camera slerp runs independently at full frame rate (see tour.ts update()).
@@ -297,12 +302,18 @@ export function setupTourSystem(deps: TourSetupDependencies): TourSetupResult {
       }
       return getDefaultLocation();
     },
-    onTourStart: () => {
+    onTourStart: (tour) => {
       tourRunning = true;
-      onTourStart?.();
+      lastKeyframeIndex = -1;
+      onTourStart?.(tour);
     },
     onStateChange: (state: TourPlaybackState) => {
       updateTourUI(state);
+      if (state.currentTour && state.currentKeyframeIndex !== lastKeyframeIndex) {
+        lastKeyframeIndex = state.currentKeyframeIndex;
+        const imageId = state.currentTour.keyframes[state.currentKeyframeIndex]?.skyImage;
+        if (imageId) onSkyImageKeyframe?.(imageId);
+      }
       if (state.status === 'idle') {
         controls.clearTrackedTarget();
         if (tourRunning) {

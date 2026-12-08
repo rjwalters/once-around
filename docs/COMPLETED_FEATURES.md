@@ -401,7 +401,10 @@ Schematic ellipse rendering for all DSO types:
 
 ### Rendering Features
 
-- Deep field images overlay at correct sky positions with proper rotation
+- Sky images overlay at their sky positions; plate-solved ones (all Roman images plus M104, M42, M101, M33, M81, M64, M17 and the LMC field) are pinned to the stars at their true size and orientation, and the rest keep their own aspect ratio and face the viewer
+- Sky image gallery (`I`): thumbnails grouped as Roman first images, Hubble & Webb deep fields, and galaxies/nebulae/clusters, with "New" badges on recent releases. Choosing one flies there and frames it
+- Sky image info card: telescope, release date, size, description and credit; an image/sky fade slider and a Blink button; click any image on the sky to open its card
+- "Roman Space Telescope: First Images" guided tour
 - Elliptical sprite rendering with position angle and axis ratio
 - Type-based color coding
 - Labels with catalog IDs

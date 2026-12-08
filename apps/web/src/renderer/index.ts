@@ -26,6 +26,7 @@ import { createMeteorShowerLayer } from "./layers/meteor-showers";
 import { createRemoteViewLayer } from "./layers/remote-view";
 import { LabelManager } from "./label-manager";
 import type { MeteorShower } from "../meteorShowerData";
+import type { DeepField } from "../deepFieldData";
 
 export interface SkyRenderer {
   scene: THREE.Scene;
@@ -42,6 +43,12 @@ export interface SkyRenderer {
   setDSOsVisible(visible: boolean): void;
   updateDeepFields(fov: number): void;
   setDeepFieldsVisible(visible: boolean): void;
+  /** Blink/compare multiplier (0–1) for every deep-field image. */
+  setDeepFieldOpacity(opacity: number): void;
+  /** The deep-field image drawn under a viewport point (client px), or null. */
+  pickDeepField(clientX: number, clientY: number): DeepField | null;
+  /** Draw this deep-field image above overlapping ones (null = size order). */
+  setFocusedDeepField(id: string | null): void;
   setMeteorShowersVisible(visible: boolean): void;
   updateMeteorShowers(currentDate: Date): void;
   getActiveMeteorShowers(): MeteorShower[];
@@ -285,6 +292,22 @@ export function createRenderer(
 
   function setDeepFieldsVisible(visible: boolean): void {
     deepFieldsLayer.setVisible(visible);
+  }
+
+  function setDeepFieldOpacity(opacity: number): void {
+    deepFieldsLayer.setImageOpacity(opacity);
+  }
+
+  function setFocusedDeepField(id: string | null): void {
+    deepFieldsLayer.setFocused(id);
+  }
+
+  function pickDeepField(clientX: number, clientY: number): DeepField | null {
+    const rect = renderer.domElement.getBoundingClientRect();
+    if (rect.width === 0 || rect.height === 0) return null;
+    const ndcX = ((clientX - rect.left) / rect.width) * 2 - 1;
+    const ndcY = -((clientY - rect.top) / rect.height) * 2 + 1;
+    return deepFieldsLayer.pick(ndcX, ndcY, camera);
   }
 
   function setMeteorShowersVisible(visible: boolean): void {
@@ -616,6 +639,9 @@ export function createRenderer(
     setDSOsVisible,
     updateDeepFields,
     setDeepFieldsVisible,
+    setDeepFieldOpacity,
+    pickDeepField,
+    setFocusedDeepField,
     setMeteorShowersVisible,
     updateMeteorShowers,
     getActiveMeteorShowers,

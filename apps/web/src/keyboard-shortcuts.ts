@@ -102,7 +102,15 @@ export const KEYBOARD_SHORTCUTS: readonly Shortcut[] = [
     id: "toggleDeepFields",
     eventKeys: ["f"],
     display: "F",
-    description: "Toggle deep-field markers",
+    description: "Toggle sky images",
+    category: "view",
+  },
+  {
+    kind: "dispatch",
+    id: "openSkyGallery",
+    eventKeys: ["i"],
+    display: "I",
+    description: "Open the sky image gallery",
     category: "view",
   },
   {
@@ -255,6 +263,7 @@ export type ShortcutId =
   | "toggleOrbits"
   | "toggleDSOs"
   | "toggleDeepFields"
+  | "openSkyGallery"
   | "toggleMeteorShowers"
   | "toggleHorizon"
   | "toggleNightVision"
