@@ -80,12 +80,20 @@ export const DEEP_FIELD_DATA: DeepField[] = [
   {
     id: "JWST-CARINA",
     name: "Cosmic Cliffs (Carina Nebula)",
-    ra: 161.26,             // 10h 45m 2s
-    dec: -59.98,            // -59° 59'
-    sizeArcmin: 16,
+    // Too small to plate-solve with the 5200 index. Started from the STScI
+    // fast facts (center 10:36:59.0 -58:37:00, 7.3' across, north at ~4
+    // o'clock on the compass image), then registered by eye against Roman's
+    // plate-solved Carina mosaic, which shows the same cliff edge: this 4:3
+    // texture is a crop sitting ~0.8' toward the image top of the release
+    // center, at PA ~114°.
+    ra: 159.2236,
+    dec: -58.6100,
+    sizeArcmin: 5.6,
+    heightArcmin: 4.2,
+    positionAngle: 114,
     textureUrl: "/deep-fields/jwst-carina.jpg",
     rotationAngle: 0,
-    description: "The edge of a star-forming region NGC 3324 in the Carina Nebula, imaged by JWST. These 'Cosmic Cliffs' are about 7 light-years high, with the infrared view revealing previously hidden young stars and jets of material from newborn stars.",
+    description: "The edge of the star-forming region NGC 3324 in the Carina Nebula, imaged by JWST. Zoom out to find the same cliffs inside Roman's much wider Carina Nebula Complex image. These 'Cosmic Cliffs' are about 7 light-years high, with the infrared view revealing previously hidden young stars and jets of material from newborn stars.",
     telescope: "JWST",
     releaseDate: "2022-07-12",
   },
@@ -94,8 +102,8 @@ export const DEEP_FIELD_DATA: DeepField[] = [
   {
     id: "JWST-PILLARS",
     name: "Pillars of Creation",
-    ra: 274.7,              // 18h 18m 48s
-    dec: -13.78,            // -13° 47' (in Eagle Nebula M16)
+    ra: 274.7007,           // 18h 18m 48.17s (STScI fast facts)
+    dec: -13.8072,          // -13° 48' 26" (in Eagle Nebula M16)
     sizeArcmin: 4,
     textureUrl: "/deep-fields/jwst-pillars.jpg",
     rotationAngle: 0,

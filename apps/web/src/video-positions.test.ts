@@ -1,7 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as THREE from "three";
 import videoCatalog from "../public/videos.json";
-import { createVideoMarkersLayer, matchVideoToBody, type VideoPlacement } from "./videos";
+import {
+  VIDEO_MARKER_FADE_END_FOV,
+  VIDEO_MARKER_FADE_START_FOV,
+  createVideoMarkersLayer,
+  matchVideoToBody,
+  videoMarkerZoomOpacity,
+  type VideoPlacement,
+} from "./videos";
 import { BODY_NAMES, MINOR_BODY_NAMES } from "./body-positions";
 import { createSearchUI } from "./search-ui";
 import { positionToRaDec, raDecToPosition } from "./geometry/coordinates";
@@ -118,6 +125,43 @@ describe("video positions", () => {
     expect(layer.getVideoAtPosition(raycaster, () => false)!.id).toBe("yyeWHCWMjwM");
     expect(layer.getVideoAtPosition(raycaster, (p) => p === hidden.position)!.id).toBe("u91Em5m8u6U");
     expect(layer.getVideoAtPosition(raycaster, () => true)).toBeNull();
+  });
+
+  it("fades markers out at deep zoom and makes them unclickable", async () => {
+    const scene = new THREE.Scene();
+    let ready!: () => void;
+    const populated = new Promise<void>((resolve) => { ready = resolve; });
+    const layer = createVideoMarkersLayer(scene, () => {}, positions(0), ready);
+    await populated;
+
+    const marker = layer.markers.get("yyeWHCWMjwM")!;
+    const raycaster = new THREE.Raycaster();
+    vi.spyOn(raycaster, "intersectObjects").mockReturnValue([
+      { object: marker, distance: 1, point: marker.position.clone() },
+    ]);
+    const label = layer.labels.get("yyeWHCWMjwM")!;
+
+    layer.updateZoom(VIDEO_MARKER_FADE_START_FOV + 10);
+    expect(label.material.opacity).toBe(1);
+    expect(layer.getVideoAtPosition(raycaster)!.id).toBe("yyeWHCWMjwM");
+
+    layer.updateZoom((VIDEO_MARKER_FADE_START_FOV + VIDEO_MARKER_FADE_END_FOV) / 2);
+    expect(label.material.opacity).toBeCloseTo(0.5, 6);
+
+    layer.updateZoom(VIDEO_MARKER_FADE_END_FOV / 2);
+    expect(label.material.visible).toBe(false);
+    expect(layer.getVideoAtPosition(raycaster)).toBeNull();
+
+    layer.updateZoom(60);
+    expect(label.material.visible).toBe(true);
+    expect(layer.getVideoAtPosition(raycaster)!.id).toBe("yyeWHCWMjwM");
+  });
+
+  it("videoMarkerZoomOpacity is a smooth 0→1 ramp across the fade band", () => {
+    expect(videoMarkerZoomOpacity(VIDEO_MARKER_FADE_END_FOV)).toBe(0);
+    expect(videoMarkerZoomOpacity(VIDEO_MARKER_FADE_START_FOV)).toBe(1);
+    expect(videoMarkerZoomOpacity(0.5)).toBe(0);
+    expect(videoMarkerZoomOpacity(90)).toBe(1);
   });
 
   it("matches every moving catalog video that names a modelled body", () => {

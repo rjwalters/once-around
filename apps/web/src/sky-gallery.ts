@@ -18,12 +18,12 @@ import { formatDecForDSO, formatRAForDSO } from "./coordinate-utils";
 import { setupModalClose, showModal, hideModal } from "./modal-utils";
 import { closeMobileMenu } from "./mobile-menu";
 import {
-  TELESCOPE_LABELS,
   findSkyImage,
   formatImageSize,
   frameFovDeg,
   groupSkyImages,
   isNewRelease,
+  telescopeLabelFor,
   thumbnailUrl,
 } from "./sky-images";
 
@@ -147,7 +147,9 @@ export function setupSkyGallery(deps: SkyGalleryDeps): SkyGallery {
     currentField = field;
     if (cardName) cardName.textContent = field.name;
     if (cardBadges) {
-      cardBadges.replaceChildren(badge(TELESCOPE_LABELS[field.telescope], `telescope-${field.telescope.toLowerCase()}`));
+      cardBadges.replaceChildren();
+      const telescope = telescopeLabelFor(field);
+      if (telescope) cardBadges.append(badge(telescope, `telescope-${field.telescope.toLowerCase()}`));
       if (field.releaseDate) cardBadges.append(badge(formatReleaseDate(field.releaseDate), "date"));
       if (isNewRelease(field, now())) cardBadges.append(badge("New", "new"));
     }
@@ -239,7 +241,8 @@ export function setupSkyGallery(deps: SkyGalleryDeps): SkyGallery {
         label.textContent = field.name.replace(/ \(Roman\)$/, "");
         const meta = document.createElement("span");
         meta.className = "sky-gallery-item-meta";
-        meta.textContent = `${TELESCOPE_LABELS[field.telescope]} · ${formatImageSize(field)}`;
+        const telescope = telescopeLabelFor(field);
+        meta.textContent = telescope ? `${telescope} · ${formatImageSize(field)}` : formatImageSize(field);
         item.append(img, label, meta);
         if (isNewRelease(field, today)) item.append(badge("New", "new"));
         grid.append(item);

@@ -33,6 +33,7 @@ export interface DeepFieldDataEntry {
   ra: number;
   dec: number;
   telescope: string;
+  category?: string;
 }
 
 export interface SatelliteData {
@@ -202,7 +203,8 @@ export async function buildSearchIndex(options: SearchIndexOptions): Promise<Sea
         type: "deep_field",
         ra: df.ra,
         dec: df.dec,
-        subtitle: `${TELESCOPE_NAMES[df.telescope] ?? df.telescope} image`,
+        // Showpiece (category "messier") textures have no documented telescope.
+        subtitle: df.category === "messier" ? "Sky image" : `${TELESCOPE_NAMES[df.telescope] ?? df.telescope} image`,
       });
       // Also add by ID for search (e.g., "HDF", "HUDF")
       if (df.id !== df.name) {

@@ -21,6 +21,16 @@ export const TELESCOPE_LABELS: Record<DeepField["telescope"], string> = {
   Roman: "Roman",
 };
 
+/**
+ * Telescope label to show for an image, or null when the source isn't
+ * documented. The showpiece galaxy/nebula/cluster textures are recorded as
+ * "HST" but several are far wider than any Hubble field (e.g. the 3° M31), so
+ * the UI doesn't claim a telescope for that collection.
+ */
+export function telescopeLabelFor(field: DeepField): string | null {
+  return collectionOf(field) === "showpieces" ? null : TELESCOPE_LABELS[field.telescope];
+}
+
 export interface SkyImageCollection {
   id: "roman" | "deep-fields" | "showpieces";
   title: string;

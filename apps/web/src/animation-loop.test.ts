@@ -50,7 +50,7 @@ function setup() {
       updateRemoteView: noop,
       isRemoteViewpointActive: () => false,
     },
-    videoMarkers: { updateOcclusion: noop },
+    videoMarkers: { updateOcclusion: noop, updateZoom: noop },
     getViewMode: () => state.mode,
     getCurrentDate: () => new Date("2026-11-29T18:00:00Z"),
     getObserverLocation: () => ({ latitude: 0, longitude: 0 }),
