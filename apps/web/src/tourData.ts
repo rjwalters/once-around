@@ -4,7 +4,9 @@
  * Contains guided astronomical tours for planetarium-style experiences.
  */
 
-import type { TourDefinition } from './tour';
+import type { TourDefinition, TourKeyframe } from './tour';
+import { getDeepFieldById } from './deepFieldData';
+import { frameFovDeg } from './sky-images';
 
 /**
  * 2024 Total Solar Eclipse Tour
@@ -2427,9 +2429,70 @@ export const SPACE_MISSION_MOMENTS_TOUR: TourDefinition = {
 };
 
 /**
+ * Roman Space Telescope First Images (December 2026)
+ *
+ * Visits each of NASA's first Roman images, plate-solved and pinned to the
+ * sky, so you see where each one really sits: Orion, then south past the
+ * Fornax and Horologium galaxies to the Large Magellanic Cloud, and on to the
+ * Carina Nebula. Each stop frames the image and opens its info card.
+ */
+const ROMAN_TOUR_DATE = '2026-12-07T22:00:00Z';
+const ROMAN_FRAME_ASPECT = 16 / 10;
+
+function romanStop(id: string, caption: string, holdDuration = 9000): TourKeyframe {
+  const field = getDeepFieldById(id);
+  if (!field) throw new Error(`Roman tour: unknown sky image ${id}`);
+  return {
+    ra: field.ra,
+    dec: field.dec,
+    fov: frameFovDeg(field, ROMAN_FRAME_ASPECT),
+    datetime: ROMAN_TOUR_DATE,
+    holdDuration,
+    transitionDuration: 4000,
+    timeMode: 'instant',
+    caption,
+    skyImage: id,
+  };
+}
+
+/** A wide "context" keyframe between stops, so long moves don't whip past at high zoom. */
+function romanContext(ra: number, dec: number, fov: number, caption: string, holdDuration = 3500): TourKeyframe {
+  return {
+    ra,
+    dec,
+    fov,
+    datetime: ROMAN_TOUR_DATE,
+    holdDuration,
+    transitionDuration: 3500,
+    timeMode: 'instant',
+    caption,
+  };
+}
+
+export const ROMAN_FIRST_IMAGES_TOUR: TourDefinition = {
+  id: 'roman-first-images',
+  name: 'Roman Space Telescope: First Images',
+  description: "Fly to each of the Nancy Grace Roman Space Telescope's first images, pinned to their true place in the sky",
+  viewMode: 'geocentric',
+  showSkyImages: true,
+  keyframes: [
+    romanContext(83.8, -1.2, 30, "December 2026: NASA's Nancy Grace Roman Space Telescope releases its first images. Let's find each of them in the sky, starting in Orion.", 5000),
+    romanStop('ROMAN-ORION', "The Orion Nebula: eight Roman fields stitched into one near-infrared mosaic, wider than three full Moons. Infrared light cuts through the dust to reveal young stars and planet-forming disks."),
+    romanContext(60, -30, 45, "Heading south, past Eridanus toward the faint constellation Fornax..."),
+    romanStop('ROMAN-FORNAX-A', "Fornax A (NGC 1316), 65 million light-years away. Roman's single snapshot traces the faint shells and loops left by the galaxies this giant has swallowed."),
+    romanStop('ROMAN-ABELL3128', "Abell 3128, a cluster of a few hundred galaxies 800 million light-years away. The stepped outline is the shape of Roman's 18-detector camera, and one pointing covers more sky than the full Moon."),
+    romanContext(75, -66, 25, "Next, the Large Magellanic Cloud, a satellite galaxy of our Milky Way..."),
+    romanStop('ROMAN-LMC', "The heart of the LMC's central bar. Roman's full survey of the bar holds 10 to 15 million stars, many of them variable stars that help measure cosmic distances."),
+    romanContext(130, -64, 45, "And finally, along the southern Milky Way to Carina..."),
+    romanStop('ROMAN-CARINA', "The Carina Nebula Complex, 7,500 light-years away: part of a billion-pixel Roman mosaic centered on the star-forming bubble Gum 31. This is a preview of Roman's Galactic Plane Survey.", 11000),
+  ],
+};
+
+/**
  * All predefined tours.
  */
 export const PREDEFINED_TOURS: TourDefinition[] = [
+  ROMAN_FIRST_IMAGES_TOUR,
   ECLIPSE_2024_TOUR,
   HISTORICAL_ECLIPSES_TOUR,
   JUPITER_MOONS_TOUR,

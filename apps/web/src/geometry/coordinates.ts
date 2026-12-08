@@ -26,6 +26,7 @@ export {
   raDecToDirection,
   raDecToPosition,
   raDecToQuaternion,
+  skyImageQuaternion,
 } from "./coordinates-three";
 
 // ---------------------------------------------------------------------------

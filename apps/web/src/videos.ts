@@ -45,6 +45,19 @@ export const getVideosData = once<VideoPlacement[]>(() =>
 
 const SKY_RADIUS = 50;
 const VIDEO_MARKER_COLOR = new THREE.Color(0.6, 0.3, 0.9); // Purple
+// Markers are sized in world units for wide views (labels are ~1.4° tall), so
+// deep zoom would blow them up over the very object being inspected. They fade
+// out as the field of view narrows from FADE_START to FADE_END degrees.
+export const VIDEO_MARKER_FADE_START_FOV = 12;
+export const VIDEO_MARKER_FADE_END_FOV = 6;
+
+/** Marker/label opacity multiplier (0–1) for a vertical field of view in degrees. */
+export function videoMarkerZoomOpacity(fovDeg: number): number {
+  const t = (fovDeg - VIDEO_MARKER_FADE_END_FOV) / (VIDEO_MARKER_FADE_START_FOV - VIDEO_MARKER_FADE_END_FOV);
+  const c = Math.max(0, Math.min(1, t));
+  return c * c * (3 - 2 * c);
+}
+
 const LABEL_REPULSION_DISTANCE = 3.5; // Minimum distance between labels before repulsion kicks in
 const LABEL_REPULSION_STRENGTH = 0.3; // How strongly labels repel each other
 const LABEL_REPULSION_ITERATIONS = 8; // Number of iterations to settle labels
@@ -463,6 +476,12 @@ export interface VideoMarkersLayer {
   updateOcclusion(isOccluded: (position: THREE.Vector3) => boolean): void;
   /** Reset all markers and labels to visible (when leaving Hubble mode) */
   resetOcclusion(): void;
+  /**
+   * Fade markers, labels and flag lines with zoom (see
+   * videoMarkerZoomOpacity). Fully faded markers are not clickable. Cheap to
+   * call every frame: it only touches materials when the opacity changes.
+   */
+  updateZoom(fovDeg: number): void;
 }
 
 export function createVideoMarkersLayer(
@@ -535,6 +554,8 @@ export function createVideoMarkersLayer(
     transparent: true,
     opacity: 0.6,
   });
+  // Current zoom fade (1 = fully shown); see updateZoom().
+  let zoomOpacity = 1;
   const flagLines = new THREE.LineSegments(flagLinesGeometry, flagLinesMaterial);
   labelsGroup.add(flagLines);
 
@@ -646,6 +667,9 @@ export function createVideoMarkersLayer(
         // Store initial label position for repulsion
         labelPositions.set(video.id, labelPosition.clone());
 
+        // Labels arrive asynchronously: apply the current zoom fade.
+        labelSprite.material.opacity = zoomOpacity;
+        labelSprite.material.visible = zoomOpacity >= 0.01;
         labels.set(video.id, labelSprite);
         labelsGroup.add(labelSprite);
       }
@@ -716,6 +740,7 @@ export function createVideoMarkersLayer(
     raycaster: THREE.Raycaster,
     isOccluded?: (position: THREE.Vector3) => boolean
   ): VideoPlacement | null {
+    if (zoomOpacity < 0.01) return null;
     const intersects = raycaster.intersectObjects(markerMeshes);
 
     for (const hit of intersects) {
@@ -821,6 +846,20 @@ export function createVideoMarkersLayer(
           // A more sophisticated approach would check each line segment
           lastChild.visible = true; // Keep visible, individual labels handle themselves
         }
+      }
+    },
+    updateZoom(fovDeg: number) {
+      const opacity = videoMarkerZoomOpacity(fovDeg);
+      if (opacity === zoomOpacity) return;
+      zoomOpacity = opacity;
+      const shown = opacity >= 0.01;
+      markerMaterial.opacity = 0.8 * opacity;
+      markerMaterial.visible = shown;
+      flagLinesMaterial.opacity = 0.6 * opacity;
+      flagLinesMaterial.visible = shown;
+      for (const sprite of labels.values()) {
+        sprite.material.opacity = opacity;
+        sprite.material.visible = shown;
       }
     },
     resetOcclusion() {

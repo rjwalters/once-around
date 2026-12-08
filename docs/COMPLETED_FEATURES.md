@@ -365,15 +365,16 @@ Location-aware totality path tools in the eclipse banner (`eclipsePaths.ts`, `ec
 
 ## Deep Sky Objects
 
-DSO ellipse markers and 29 deep field images rendered with full visual treatment.
+DSO ellipse markers and 34 deep field images rendered with full visual treatment.
 
 ### Deep Field Images
 
-High-resolution imagery from Hubble and JWST displayed at actual sky positions:
+High-resolution imagery from Hubble, JWST and Roman displayed at actual sky positions:
 
 **Deep Fields:**
 - Hubble Deep Field (HDF), Hubble Ultra Deep Field (HUDF)
 - JWST First Deep Field (SMACS 0723), Cosmic Cliffs (Carina), Pillars of Creation
+- Roman first images (Dec 2026): Carina Nebula Complex (Gum 31), Abell 3128, Fornax A, Orion Nebula, LMC bar. Plate-solved, so they are pinned to the sky at their true position, scale and orientation
 
 **Galaxies:**
 - M31 (Andromeda), M33 (Triangulum), M51 (Whirlpool), M81 (Bode's), M82 (Cigar)
@@ -400,7 +401,10 @@ Schematic ellipse rendering for all DSO types:
 
 ### Rendering Features
 
-- Deep field images overlay at correct sky positions with proper rotation
+- Sky images overlay at their sky positions; plate-solved ones (all Roman images plus M104, M42, M101, M33, M81, M64, M17 and the LMC field) are pinned to the stars at their true size and orientation, and the rest keep their own aspect ratio and face the viewer
+- Sky image gallery (`I`): thumbnails grouped as Roman first images, Hubble & Webb deep fields, and galaxies/nebulae/clusters, with "New" badges on recent releases. Choosing one flies there and frames it
+- Sky image info card: telescope, release date, size, description and credit; an image/sky fade slider and a Blink button; click any image on the sky to open its card
+- "Roman Space Telescope: First Images" guided tour
 - Elliptical sprite rendering with position angle and axis ratio
 - Type-based color coding
 - Labels with catalog IDs

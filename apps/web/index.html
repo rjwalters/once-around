@@ -232,11 +232,12 @@
         </label>
       </div>
 
-      <div class="control-group checkbox-group">
+      <div class="control-group checkbox-group checkbox-with-button">
         <label>
           <input type="checkbox" id="deep-fields" />
-          Show deep field images <span class="shortcut">(F)</span>
+          Show sky images <span class="shortcut">(F)</span>
         </label>
+        <button class="about-button sky-gallery-button" id="sky-gallery-btn" type="button" aria-haspopup="dialog">Gallery <span class="shortcut">(I)</span></button>
       </div>
 
       <div class="control-group checkbox-group">
@@ -437,6 +438,44 @@
         </p>
       </div>
     </div>
+
+    <!-- Sky Image Gallery -->
+    <div class="about-modal sky-gallery-modal hidden" id="sky-gallery-modal" role="dialog" aria-modal="true" aria-labelledby="sky-gallery-title">
+      <div class="about-content sky-gallery-content">
+        <button class="about-close" id="sky-gallery-close" aria-label="Close">&times;</button>
+        <h2 class="about-title" id="sky-gallery-title">Sky Image Gallery</h2>
+        <p class="sky-gallery-intro">Telescope images shown where they really sit in the sky. Choose one to fly there.</p>
+        <div id="sky-gallery-body"></div>
+      </div>
+    </div>
+
+    <!-- Sky Image Info Card (non-modal: the sky stays interactive) -->
+    <aside class="sky-image-card hidden" id="sky-image-card" aria-labelledby="sky-image-card-name">
+      <button class="dso-modal-close" id="sky-image-card-close" aria-label="Close">&times;</button>
+      <h2 class="sky-image-card-name" id="sky-image-card-name">Image</h2>
+      <div class="sky-image-card-badges" id="sky-image-card-badges"></div>
+      <div class="sky-image-card-stats">
+        <div class="dso-stat">
+          <span class="dso-stat-label">Size on sky</span>
+          <span class="dso-stat-value" id="sky-image-card-size"></span>
+        </div>
+        <div class="dso-stat">
+          <span class="dso-stat-label">Center</span>
+          <span class="dso-stat-value" id="sky-image-card-coords"></span>
+        </div>
+      </div>
+      <p class="sky-image-card-description" id="sky-image-card-description"></p>
+      <div class="sky-image-card-controls">
+        <label class="sky-image-card-opacity">
+          <span>Image</span>
+          <input type="range" id="sky-image-card-opacity" min="0" max="100" value="100" aria-label="Image opacity" />
+          <span>Sky</span>
+        </label>
+        <button type="button" class="sky-image-card-button" id="sky-image-card-blink" aria-pressed="false">Blink</button>
+        <button type="button" class="sky-image-card-button" id="sky-image-card-frame">Frame</button>
+      </div>
+      <p class="sky-image-card-credit" id="sky-image-card-credit"></p>
+    </aside>
 
     <!-- Comet Info Modal -->
     <div class="comet-modal hidden" id="comet-modal">

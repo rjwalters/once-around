@@ -86,3 +86,37 @@ export function raDecToQuaternion(ra: number, dec: number): Quaternion {
   quat.setFromRotationMatrix(m);
   return quat;
 }
+
+/**
+ * Orientation for a flat image pinned to the sky at (ra, dec).
+ *
+ * Returns a quaternion that rotates a Three.js plane (image up = local +Y,
+ * image right = local +X) so that, seen from the origin (the observer at the
+ * center of the celestial sphere), the image's "up" points at position angle
+ * `positionAngleDeg` — measured from celestial north through east, the
+ * astronomical convention — and the image is not mirrored (east is 90°
+ * counter-clockwise from up, i.e. on the left for a north-up image).
+ *
+ * `positionAngleDeg` is the plate-solved PA of the image's up direction.
+ */
+export function skyImageQuaternion(raDeg: number, decDeg: number, positionAngleDeg: number): Quaternion {
+  const raRad = (raDeg * Math.PI) / 180;
+  const decRad = (decDeg * Math.PI) / 180;
+  const sinRa = Math.sin(raRad), cosRa = Math.cos(raRad);
+  const sinDec = Math.sin(decRad), cosDec = Math.cos(decRad);
+
+  // Local tangent basis (unit vectors): d/dDec and d/dRA of raDecToDirection.
+  const north = new Vector3(sinDec * cosRa, cosDec, -sinDec * sinRa);
+  const east = new Vector3(sinRa, 0, cosRa);
+
+  const pa = (positionAngleDeg * Math.PI) / 180;
+  const cosPa = Math.cos(pa), sinPa = Math.sin(pa);
+  // Image up at PA; image right is 90° clockwise from up as seen from inside
+  // the sphere, i.e. toward PA - 90° (west for a north-up image).
+  const up = north.clone().multiplyScalar(cosPa).addScaledVector(east, sinPa);
+  const right = north.clone().multiplyScalar(sinPa).addScaledVector(east, -cosPa);
+  // right × up points back toward the observer, so the plane's front face is visible.
+  const normal = new Vector3().crossVectors(right, up);
+
+  return new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(right, up, normal));
+}

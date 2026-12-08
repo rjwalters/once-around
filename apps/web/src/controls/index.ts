@@ -53,6 +53,13 @@ export function createCelestialControls(
 
   // Animation state
   let isAnimating = false;
+  // FOV zoom animation (animateFov), independent of the pointing fly-to so the
+  // two can run together when framing a target.
+  let fovIsAnimating = false;
+  let fovAnimStart = 0;
+  let fovAnimFrom = 0;
+  let fovAnimTo = 0;
+  let fovAnimDuration = 0;
   let animStartTime = 0;
   let animDuration = 1000;
   let apiReady = false;
@@ -293,6 +300,7 @@ export function createCelestialControls(
    */
   function cancelAnimations(): void {
     isAnimating = false;
+    fovIsAnimating = false;
     altAzIsAnimating = false;
     isCorrectingRoll = false;
   }
@@ -345,6 +353,7 @@ export function createCelestialControls(
   function onWheel(event: WheelEvent): void {
     if (!inputEnabled && !arMode) return;
     event.preventDefault();
+    fovIsAnimating = false;
     // Use multiplicative zoom so each wheel tick changes FOV by a percentage
     // This prevents overshooting at small FOV values
     const zoomFactor = 1 + (event.deltaY > 0 ? zoomSpeed : -zoomSpeed);
@@ -484,6 +493,15 @@ export function createCelestialControls(
   // ---------------------------------------------------------------------------
 
   function update(): void {
+    // FOV zoom animation. Interpolate in log space so a large zoom-in feels
+    // even rather than racing through the wide end.
+    if (fovIsAnimating) {
+      const t = Math.min(1, (performance.now() - fovAnimStart) / fovAnimDuration);
+      const eased = easeInOutCubic(t);
+      applyFov(Math.exp(Math.log(fovAnimFrom) + (Math.log(fovAnimTo) - Math.log(fovAnimFrom)) * eased));
+      if (t >= 1) fovIsAnimating = false;
+    }
+
     // Handle Alt/Az animation
     if (altAzIsAnimating && viewMode === "topocentric") {
       const elapsed = performance.now() - altAzAnimStartTime;
@@ -900,13 +918,28 @@ export function createCelestialControls(
   }
 
   function isAnimating_(): boolean {
-    return isAnimating || altAzIsAnimating || isCorrectingRoll;
+    return isAnimating || altAzIsAnimating || isCorrectingRoll || fovIsAnimating;
+  }
+
+  function animateFov(fov: number, durationMs: number = 1000): void {
+    const target = Math.max(arMode ? arMinFov : minFov, Math.min(maxFov, fov));
+    if (durationMs <= 0 || target === camera.fov) {
+      fovIsAnimating = false;
+      applyFov(target);
+      return;
+    }
+    fovAnimFrom = camera.fov;
+    fovAnimTo = target;
+    fovAnimDuration = durationMs;
+    fovAnimStart = performance.now();
+    fovIsAnimating = true;
   }
 
   const controlsApi: CelestialControls = {
     update,
     dispose,
     isAnimating: isAnimating_,
+    animateFov,
     lookAtRaDec,
     animateToRaDec,
     getCameraState,

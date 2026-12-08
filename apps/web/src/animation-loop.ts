@@ -53,6 +53,7 @@ export interface AnimationLoopDependencies {
   };
   videoMarkers: {
     updateOcclusion: (isOccluded: (position: THREE.Vector3) => boolean) => void;
+    updateZoom: (fovDeg: number) => void;
   };
   getViewMode: () => "geocentric" | "topocentric" | "hubble" | "jwst";
   getCurrentDate: () => Date;
@@ -204,6 +205,8 @@ export function createAnimationLoop(deps: AnimationLoopDependencies): () => void
     // Update deep fields visibility based on current FOV
     const currentFov = controls.getFov();
     renderer.updateDeepFields(currentFov);
+    // Fade Paul's video markers out at deep zoom (they're sized for wide views)
+    videoMarkers.updateZoom(currentFov);
 
     // Update remote view (for tour viewpoints like Pale Blue Dot)
     if (renderer.isRemoteViewpointActive()) {

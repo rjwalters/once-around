@@ -847,6 +847,11 @@ void main() {
 export const deepFieldFragmentShader = `
 uniform sampler2D uTexture;
 uniform float uOpacity;
+// 1.0 for plate-solved images pinned to the sky: these keep their full
+// rectangle (feathered border) and treat pure-black mosaic padding as
+// transparent so the real sky shows through the gaps. 0.0 keeps the legacy
+// soft elliptical vignette for billboarded images.
+uniform float uPinned;
 
 varying vec2 vUv;
 
@@ -854,13 +859,18 @@ void main() {
   // Sample the deep field texture
   vec4 texColor = texture2D(uTexture, vUv);
 
-  // Calculate distance from center for edge fade
+  // Legacy: elliptical fade from 70% of the half-extent to the edge
   vec2 centered = vUv - 0.5;
-  float dist = length(centered) * 2.0; // 0 at center, 1 at corners
+  float dist = length(centered) * 2.0; // 0 at center, 1 at edge midpoints
+  float ellipseFade = 1.0 - smoothstep(0.7, 1.0, dist);
 
-  // Smooth edge fade to blend with starfield background
-  // Start fading at 70% from center, fully faded at 100%
-  float edgeFade = 1.0 - smoothstep(0.7, 1.0, dist);
+  // Pinned: feather the outer 6% of each edge, and key out black padding
+  vec2 edge = min(vUv, 1.0 - vUv);
+  float rectFade = smoothstep(0.0, 0.06, edge.x) * smoothstep(0.0, 0.06, edge.y);
+  float peak = max(texColor.r, max(texColor.g, texColor.b));
+  float padKey = smoothstep(0.0, 0.03, peak);
+
+  float edgeFade = mix(ellipseFade, rectFade * padKey, uPinned);
 
   // Apply opacity and edge fade
   float finalAlpha = texColor.a * uOpacity * edgeFade;
