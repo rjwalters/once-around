@@ -1,4 +1,5 @@
 import "./styles.css";
+import { isCrystalPreset } from "./sky-effects-config";
 import * as THREE from "three";
 import { createEngine, getBodiesPositionBuffer, getMinorBodiesBuffer, getCometsBuffer, getSatellitePosition, loadAllSatelliteEphemerides } from "./engine";
 import { createRenderer } from "./renderer";
@@ -835,6 +836,7 @@ async function main(): Promise<void> {
       // Enable/disable scintillation based on view mode
       // Scintillation only makes sense in topocentric (surface observer) mode
       renderer.setScintillationEnabled(mode === 'topocentric');
+      renderer.setSkyEffectsEnabled(mode === 'topocentric');
       // Enable/disable horizon culling (hide bodies below horizon)
       renderer.setHorizonCulling(mode === 'topocentric');
       // Show/hide atmospheric seeing control
@@ -942,6 +944,7 @@ async function main(): Promise<void> {
     ? (urlState.view === 'topo' ? 'topocentric' : urlState.view === 'geo' ? 'geocentric' : urlState.view === 'hubble' ? 'hubble' : 'jwst')
     : settings.viewMode;
   syncObserverFrame(effectiveViewMode);
+  renderer.setSkyEffectsEnabled(effectiveViewMode === 'topocentric');
   if (effectiveViewMode === 'topocentric') {
     if (seeingControl) {
       seeingControl.style.display = 'block';
@@ -956,6 +959,39 @@ async function main(): Promise<void> {
     // constructed at this synchronous point in startup.
     // The rise/set panel has no such dependency, so show it now.
     riseSetUI.setVisible(true);
+  }
+
+  // Clouds + ice-crystal halos (topocentric only; shown inside the seeing control)
+  const cloudSlider = document.getElementById("cloud-amount") as HTMLInputElement | null;
+  const cloudValue = document.getElementById("cloud-amount-value");
+  const crystalSelect = document.getElementById("crystal-select") as HTMLSelectElement | null;
+  const describeClouds = (a: number): string =>
+    a <= 0 ? "Clear" : a < 0.25 ? "Thin veil" : a < 0.5 ? "Cirrostratus" : a < 0.8 ? "Thick" : "Overcast";
+  const applyClouds = (amount: number): void => {
+    renderer.setCloudAmount(amount);
+    if (cloudValue) cloudValue.textContent = describeClouds(amount);
+  };
+  const initialClouds = Math.min(1, Math.max(0, Number(settings.cloudAmount) || 0));
+  applyClouds(initialClouds);
+  if (cloudSlider) {
+    cloudSlider.value = String(Math.round(initialClouds * 100));
+    cloudSlider.addEventListener("input", () => {
+      const amount = Number(cloudSlider.value) / 100;
+      applyClouds(amount);
+      settingsSaver.save({ cloudAmount: amount });
+      requestRender();
+    });
+  }
+  const initialPreset = isCrystalPreset(settings.crystalPreset) ? settings.crystalPreset : "mixed";
+  renderer.setCrystalPreset(initialPreset);
+  if (crystalSelect) {
+    crystalSelect.value = initialPreset;
+    crystalSelect.addEventListener("change", () => {
+      if (!isCrystalPreset(crystalSelect.value)) return;
+      renderer.setCrystalPreset(crystalSelect.value);
+      settingsSaver.save({ crystalPreset: crystalSelect.value });
+      requestRender();
+    });
   }
 
   // Handle seeing control changes

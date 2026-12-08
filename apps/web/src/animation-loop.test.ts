@@ -33,6 +33,7 @@ function setup() {
       hasFadesInProgress: () => false,
       updateGroundPlaneForTime: noop,
       updateScintillation: noop,
+      updateSkyEffects: noop,
       updateHorizonZenith: noop,
       updateDeepFields: noop,
       updateJWST: noop,

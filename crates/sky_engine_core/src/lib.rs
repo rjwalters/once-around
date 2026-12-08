@@ -3,6 +3,7 @@ pub mod comets;
 pub mod coords;
 pub mod events;
 pub mod frames;
+pub mod halos;
 pub mod minor_bodies;
 pub mod planetary_moons;
 pub mod planets;

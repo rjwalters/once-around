@@ -26,6 +26,7 @@ export interface AnimationLoopDependencies {
     hasFadesInProgress: () => boolean;
     updateGroundPlaneForTime: (date: Date) => void;
     updateScintillation: (latitude: number, lst: number, jd: number) => void;
+    updateSkyEffects: (latitude: number, lst: number, jd: number) => void;
     updateHorizonZenith: (zenith: THREE.Vector3) => void;
     updateDeepFields: (fov: number) => void;
     updateJWST: (
@@ -156,6 +157,7 @@ export function createAnimationLoop(deps: AnimationLoopDependencies): () => void
       let lst = gmst + location.longitude; // LST in degrees
       lst = ((lst % 360) + 360) % 360; // Normalize to 0-360
       renderer.updateScintillation(location.latitude, lst, julianDate(currentDate));
+      renderer.updateSkyEffects(location.latitude, lst, julianDate(currentDate));
 
       // The observer's of-date zenith must share the fixed J2000 map frame.
       horizontalDirectionInto(zenith, 90, 0, lst, location.latitude, julianDate(currentDate));
