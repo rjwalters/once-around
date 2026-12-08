@@ -49,6 +49,10 @@ export interface Settings {
 
   // Atmospheric scintillation (twinkling) intensity (0-1)
   seeingIntensity: number;
+
+  // Topocentric clouds (0-1) and ice-crystal population for halos
+  cloudAmount: number;
+  crystalPreset: string;
 }
 
 const DEFAULT_SETTINGS: Settings = {
@@ -76,6 +80,9 @@ const DEFAULT_SETTINGS: Settings = {
 
   // Atmospheric scintillation - "Average" seeing by default
   seeingIntensity: 0.7,
+
+  cloudAmount: 0,
+  crystalPreset: "mixed",
 };
 
 /**

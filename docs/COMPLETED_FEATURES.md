@@ -14,6 +14,7 @@ Historical record of implemented features in Once Around the Night Sky.
 - [Eclipse Path Integration](#eclipse-path-integration)
 - [Deep Sky Objects](#deep-sky-objects)
 - [Stellar Scintillation](#stellar-scintillation)
+- [Clouds & Ice-Crystal Halos](#clouds--ice-crystal-halos)
 - [UI Framework](#ui-framework)
 - [Astronomical Corrections](#astronomical-corrections)
 - [Solar System Objects](#solar-system-objects)
@@ -458,6 +459,41 @@ Stars prioritized for scintillation (brightest, most often observed at low altit
 - **Vega** (α Lyr, mag 0.03)
 - **Capella** (α Aur, mag 0.08)
 - **Rigel** (β Ori, mag 0.13)
+
+## Clouds & Ice-Crystal Halos
+
+Optional cirrostratus clouds in topocentric mode (Clouds slider + Ice crystals
+picker under Twinkle Level), with physically ray-traced halos around the Moon
+(at night) or the Sun (by day): the 22° and 46° halos, moon/sun dogs, the
+parhelic circle, tangent arcs and the circumzenithal arc.
+
+### The Physics
+
+- **Halos** (`crates/sky_engine_core/src/halos.rs`): Monte Carlo ray tracing
+  through hexagonal ice prisms. Crystal populations: tumbling (22°/46° halos),
+  horizontal plates (moon dogs, circumzenithal arc, parhelic circle) and
+  horizontal columns (tangent arcs). Entry faces are chosen by projected area,
+  every interface uses unpolarised Fresnel reflectance (Russian roulette) with
+  exact total internal reflection, and three wavelengths use the dispersion of
+  ice, which gives halos their red inner edge. Nothing about halo positions is
+  hard-coded; tests check the 22° minimum deviation, the red-inside-blue edge
+  and that moon dogs move outward with altitude per Bravais' law.
+- **Clouds** (`apps/web/src/renderer/layers/sky-effects.ts`): a sheet of
+  optical depth τ (slider), slant path τ/sin(alt). Stars and bodies behind it
+  are dimmed by e^-τ; light is scattered with a phase function that is half
+  diffraction peak (the aureole) and half the ray-traced halo map. The singly
+  scattered share τe^-τ/(1-e^-τ) keeps the halo structure; multiply scattered
+  light becomes a broad glow, so halos wash out as the cloud thickens.
+- Brightness follows the Moon's phase (Allen's phase law).
+
+### Implementation
+
+- Ray tracing runs in a Web Worker (`workers/halo-worker.ts`, WASM `HaloSim`),
+  progressively refined up to 4M rays and re-run when the source moves 0.5° in
+  altitude or the crystal preset changes.
+- Halo map: 720×200 grid (relative azimuth × altitude), log-encoded RGBA8.
+- Clouds are fixed to the ground frame and drift with simulated time, so they
+  stay compatible with render-on-demand.
 
 ---
 

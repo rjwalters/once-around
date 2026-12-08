@@ -1576,6 +1576,103 @@ impl SkyEngine {
     }
 }
 
+/// Upper end of the halo phase-function encoding (see [`HaloSim::encode_rgba8`]).
+pub const HALO_ENCODE_MAX: f32 = 1000.0;
+
+/// Progressive ice-crystal halo ray tracer (see `sky_engine_core::halos`).
+///
+/// Used from a Web Worker: `reset` for a new source altitude / crystal mix,
+/// then repeated `trace` batches, encoding a snapshot after each.
+#[wasm_bindgen]
+pub struct HaloSim {
+    inner: sky_engine_core::halos::HaloSimulator,
+}
+
+#[wasm_bindgen]
+impl HaloSim {
+    #[wasm_bindgen(constructor)]
+    pub fn new(width: usize, height: usize, seed: u32) -> HaloSim {
+        HaloSim {
+            inner: sky_engine_core::halos::HaloSimulator::new(width, height, seed as u64),
+        }
+    }
+
+    /// Clear the map for a source at `source_alt_deg` and the given crystal
+    /// population (weights need not sum to 1; tilts are 1-sigma, degrees).
+    pub fn reset(
+        &mut self,
+        source_alt_deg: f64,
+        random: f64,
+        plates: f64,
+        columns: f64,
+        plate_tilt_deg: f64,
+        column_tilt_deg: f64,
+    ) {
+        self.inner.reset(
+            source_alt_deg,
+            sky_engine_core::halos::CrystalMix {
+                random,
+                plates,
+                columns,
+                plate_tilt_deg,
+                column_tilt_deg,
+            },
+        );
+    }
+
+    /// Trace `n` more rays.
+    pub fn trace(&mut self, n: u32) {
+        self.inner.trace(n as u64);
+    }
+
+    pub fn rays(&self) -> f64 {
+        self.inner.rays() as f64
+    }
+
+    /// Snapshot as RGBA8, row 0 = lowest altitude. Each channel is the phase
+    /// function p (1 = isotropic) box-blurred to suppress Monte Carlo noise:
+    /// 3 bins in altitude and ~3 bins' worth of true angle in azimuth (wider
+    /// toward the zenith, where azimuth bins shrink), encoded as
+    /// `ln(1 + p) / ln(1 + HALO_ENCODE_MAX)`.
+    /// Decode: `p = exp(e * ln(1 + HALO_ENCODE_MAX)) - 1`.
+    pub fn encode_rgba8(&self) -> Vec<u8> {
+        let (w, h) = (self.inner.width(), self.inner.height());
+        let pf = self.inner.phase_function();
+        let inv = 1.0 / (1.0 + HALO_ENCODE_MAX).ln();
+        let mut out = vec![255u8; w * h * 4];
+        let (alt_min, alt_max) = (
+            sky_engine_core::halos::HALO_ALT_MIN_DEG,
+            sky_engine_core::halos::HALO_ALT_MAX_DEG,
+        );
+        for y in 0..h {
+            let alt = (alt_min + (y as f64 + 0.5) * (alt_max - alt_min) / h as f64).to_radians();
+            let rx = ((1.0 / alt.cos().max(0.02)).round() as i32).clamp(1, w as i32 / 4);
+            for x in 0..w {
+                for c in 0..3 {
+                    let mut sum = 0.0f32;
+                    let mut n = 0.0f32;
+                    for dy in -1i32..=1 {
+                        let yy = y as i32 + dy;
+                        if yy < 0 || yy >= h as i32 {
+                            continue;
+                        }
+                        for dx in -rx..=rx {
+                            // Relative azimuth wraps around.
+                            let xx = (x as i32 + dx).rem_euclid(w as i32) as usize;
+                            sum += pf[(yy as usize * w + xx) * 3 + c];
+                            n += 1.0;
+                        }
+                    }
+                    let p = sum / n;
+                    let e = ((1.0 + p).ln() * inv).clamp(0.0, 1.0);
+                    out[(y * w + x) * 4 + c] = (e * 255.0).round() as u8;
+                }
+            }
+        }
+        out
+    }
+}
+
 /// Log to browser console (for debugging).
 #[wasm_bindgen]
 pub fn log(s: &str) {

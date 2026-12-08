@@ -24,6 +24,9 @@ import { createDeepFieldsLayer } from "./layers/deep-fields";
 import { createJWSTLayer } from "./layers/jwst";
 import { createMeteorShowerLayer } from "./layers/meteor-showers";
 import { createRemoteViewLayer } from "./layers/remote-view";
+import { createSkyEffectsLayer } from "./layers/sky-effects";
+import { horizontalDirectionInto } from "../geometry/precession";
+import type { CrystalPreset } from "../sky-effects-config";
 import { LabelManager } from "./label-manager";
 import type { MeteorShower } from "../meteorShowerData";
 import type { DeepField } from "../deepFieldData";
@@ -60,6 +63,13 @@ export interface SkyRenderer {
   setStarOverrides(overrides: Array<{ starHR: number; ra?: number; dec?: number; magnitude?: number; bvColor?: number; scale?: number }>): void;
   clearStarOverrides(): void;
   setScintillationEnabled(enabled: boolean): void;
+  /** Clouds/halos are drawn only in topocentric mode. */
+  setSkyEffectsEnabled(enabled: boolean): void;
+  /** Cloud amount 0–1. */
+  setCloudAmount(amount: number): void;
+  setCrystalPreset(preset: CrystalPreset): void;
+  /** Per-frame topocentric update of clouds and halos (allocation-free). */
+  updateSkyEffects(latitude: number, lst: number, jd: number): void;
   setScintillationIntensity(intensity: number): void;
   updateScintillation(latitude: number, lst: number, jd: number): void;
   setSatellitesVisible(visible: boolean): void;
@@ -170,6 +180,7 @@ export function createRenderer(
   // Create all layers
   const milkyWayLayer = createMilkyWayLayer(scene, renderer);
   const groundLayer = createGroundLayer(scene);
+  const skyEffectsLayer = createSkyEffectsLayer(scene, requestRender);
   const starsLayer = createStarsLayer(scene, labelsGroup);
   const constellationsLayer = createConstellationsLayer(scene, labelsGroup);
   const bodiesLayer = createBodiesLayer(scene, labelsGroup, onTextureLoad);
@@ -567,6 +578,21 @@ export function createRenderer(
     return bodiesLayer.getMoonPosition();
   }
 
+  const _fxZenith = new THREE.Vector3();
+  const _fxNorth = new THREE.Vector3();
+  const _fxEast = new THREE.Vector3();
+  const _fxSun = new THREE.Vector3();
+  const _fxMoon = new THREE.Vector3();
+
+  function updateSkyEffects(latitude: number, lst: number, jd: number): void {
+    horizontalDirectionInto(_fxZenith, 90, 0, lst, latitude, jd);
+    horizontalDirectionInto(_fxNorth, 0, 0, lst, latitude, jd);
+    horizontalDirectionInto(_fxEast, 0, 90, lst, latitude, jd);
+    bodiesLayer.copySunPositionInto(_fxSun);
+    bodiesLayer.copyMoonPositionInto(_fxMoon);
+    skyEffectsLayer.update(_fxZenith, _fxNorth, _fxEast, _fxSun, _fxMoon, jd);
+  }
+
   function copySunPositionInto(out: THREE.Vector3): void {
     bodiesLayer.copySunPositionInto(out);
   }
@@ -653,6 +679,10 @@ export function createRenderer(
     setStarOverrides,
     clearStarOverrides,
     setScintillationEnabled,
+    setSkyEffectsEnabled: skyEffectsLayer.setEnabled,
+    setCloudAmount: skyEffectsLayer.setCloudAmount,
+    setCrystalPreset: skyEffectsLayer.setCrystalPreset,
+    updateSkyEffects,
     setScintillationIntensity,
     updateScintillation,
     setSatellitesVisible,

@@ -280,6 +280,15 @@
           <option value="0.7" selected>Average (Palomar)</option>
           <option value="1.0">Extreme (Greenwich)</option>
         </select>
+        <label for="cloud-amount" class="cloud-label">Clouds: <span id="cloud-amount-value">Clear</span></label>
+        <input type="range" id="cloud-amount" min="0" max="100" step="1" value="0" />
+        <label for="crystal-select" class="cloud-label">Ice crystals</label>
+        <select id="crystal-select">
+          <option value="mixed" selected>Mixed (typical cirrostratus)</option>
+          <option value="plates">Plates (moon/sun dogs)</option>
+          <option value="columns">Columns (tangent arcs)</option>
+          <option value="random">Tumbling (22° halo)</option>
+        </select>
       </div>
 
       <button id="ar-mode-btn" class="ar-mode-btn" aria-pressed="false" title="Point your phone at the sky">
