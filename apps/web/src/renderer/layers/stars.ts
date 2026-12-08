@@ -24,6 +24,9 @@ import {
   LOD_MAX_STARS_NARROW_FOV,
   POINT_SOURCE_ANGULAR_SIZE_ARCSEC,
   STARS_CATALOG_CAPACITY,
+  STAR_PSF_HALO_PX_PER_MAG,
+  STAR_PSF_HALO_WEIGHT,
+  STAR_PSF_MIN_GAIN,
 } from "../constants";
 import { readPositionFromBuffer, readPositionInPlace, raDecToPosition } from "../utils/coordinates";
 import { bvToColorInPlace, angularSizeToPixels, starIdHash } from "../utils/colors";
@@ -43,8 +46,22 @@ import type { LabelManager } from "../label-manager";
 // -----------------------------------------------------------------------------
 
 /**
- * Vertex shader for stars with scintillation support.
- * Passes position, color, and star ID hash to fragment shader.
+ * Star point-spread function (PSF) model.
+ *
+ * Every star is drawn as a point sprite whose size and intensity are driven by
+ * its flux relative to the limiting magnitude, compressed logarithmically so
+ * the ~15 magnitudes (10^6 in flux) of the catalog map onto a perceptually
+ * even range of sprite sizes:
+ *
+ *   L = clamp(magLimit - m, 0, ...)   // = 2.5 * log10(flux / flux_limit)
+ *   sprite size  ~ core + STAR_PSF_HALO_PX_PER_MAG * L
+ *   peak gain    ~ STAR_PSF_MIN_GAIN .. 1 as L grows (perceptual, not linear)
+ *
+ * The profile is a tight Gaussian core plus a Lorentzian-like halo
+ * (1 / (1 + (r/r_h)^2)) whose weight grows with brightness, so faint stars are
+ * crisp dim points and bright stars bloom. The core is measured in device
+ * pixels, so it stays sharp at every FOV; when zoomed far enough that the
+ * resolving-power disc exceeds the minimum, the core widens with it.
  */
 const SCINTILLATION_VERTEX_SHADER = `
   attribute float starId;
@@ -54,8 +71,13 @@ const SCINTILLATION_VERTEX_SHADER = `
   varying float vStarId;
   varying float vMagnitude;
   varying vec3 vPosition;
+  varying float vSize;   // sprite diameter in device pixels
+  varying float vCore;   // core sigma in device pixels
+  varying float vLevel;  // magnitudes brighter than the limit (log flux)
 
-  uniform float pointSize;
+  uniform float pointSize;   // resolving-power disc diameter, CSS px
+  uniform float pixelRatio;
+  uniform float magLimit;
 
   void main() {
     vColor = color;
@@ -63,20 +85,35 @@ const SCINTILLATION_VERTEX_SHADER = `
     vMagnitude = magnitude;
     vPosition = position;
 
+    float level = clamp(magLimit - magnitude, 0.0, 12.0);
+    vLevel = level;
+
+    // Core widens gently with brightness (log flux), like a saturating detector.
+    float core = max(0.75, pointSize * 0.45) * pixelRatio * (1.0 + 0.07 * level);
+    vCore = core;
+
+    // Log-scaled extent: ~3 px for limit stars, ~25 px for Sirius at mag 6.5.
+    float size = 6.0 * core + ${STAR_PSF_HALO_PX_PER_MAG.toFixed(2)} * pixelRatio * level;
+    vSize = min(size, 96.0 * pixelRatio);
+
     gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-    gl_PointSize = pointSize;
+    gl_PointSize = vSize;
   }
 `;
 
 /**
- * Fragment shader for stars with scintillation support.
- * Computes altitude-based twinkling with chromatic effects.
+ * Fragment shader: PSF profile plus altitude-based scintillation with
+ * chromatic effects. Rendered with additive blending so overlapping halos
+ * of close pairs merge naturally.
  */
 const SCINTILLATION_FRAGMENT_SHADER = `
   varying vec3 vColor;
   varying float vStarId;
   varying float vMagnitude;
   varying vec3 vPosition;
+  varying float vSize;
+  varying float vCore;
+  varying float vLevel;
 
   uniform float time;
   uniform vec3 zenith;
@@ -97,13 +134,32 @@ const SCINTILLATION_FRAGMENT_SHADER = `
   }
 
   void main() {
-    // Circular point shape
     vec2 center = gl_PointCoord - 0.5;
     float dist = length(center);
     if (dist > 0.5) discard;
 
+    // Radius from the star centre in device pixels.
+    float r = dist * vSize;
+
+    // Perceptual brightness: 0..1 over ~5 magnitudes above the limit.
+    float b = clamp(vLevel / 5.0, 0.0, 1.0);
+
+    // Gaussian core.
+    float core = exp(-0.5 * (r * r) / (vCore * vCore));
+
+    // Halo: Lorentzian-like wing, only noticeable on bright stars.
+    // Halo scale grows with brightness so bright stars bloom visibly.
+    float rh = vCore * (1.0 + 0.8 * vLevel);
+    float halo = 1.0 / (1.0 + (r * r) / (rh * rh));
+    float haloWeight = ${STAR_PSF_HALO_WEIGHT.toFixed(3)} * smoothstep(1.0, 7.0, vLevel);
+
+    // Window so the sprite edge never shows as a hard square/circle.
+    float window = 1.0 - smoothstep(0.3, 0.5, dist);
+
+    float gain = mix(${STAR_PSF_MIN_GAIN.toFixed(2)}, 1.0, sqrt(b));
+    float intensity = gain * (core + haloWeight * halo) * window;
+
     vec3 finalColor = vColor;
-    float alpha = 0.9;
 
     if (scintillationEnabled && scintillationIntensity > 0.0) {
       // Only apply to bright stars (mag < 3.5)
@@ -131,19 +187,18 @@ const SCINTILLATION_FRAGMENT_SHADER = `
         // Chromatic modulation (R/G/B at slightly different frequencies)
         // This creates the famous color flashing of stars like Sirius
         float colorAmp = amplitude * 0.25;
-        float r = 1.0 + colorAmp * sin(freq1 * 0.9 * t + phase);
-        float g = 1.0 + colorAmp * sin(freq1 * t + phase + 0.5);
-        float b = 1.0 + colorAmp * sin(freq1 * 1.1 * t + phase + 1.0);
+        float cr = 1.0 + colorAmp * sin(freq1 * 0.9 * t + phase);
+        float cg = 1.0 + colorAmp * sin(freq1 * t + phase + 0.5);
+        float cb = 1.0 + colorAmp * sin(freq1 * 1.1 * t + phase + 1.0);
 
-        finalColor = vColor * brightness * vec3(r, g, b);
+        finalColor = vColor * brightness * vec3(cr, cg, cb);
       }
     }
 
-    // Soft edge falloff
-    float softness = 1.0 - smoothstep(0.3, 0.5, dist);
-    alpha *= softness;
+    // Bright cores saturate toward white, like a real detector / eye.
+    finalColor = mix(finalColor, vec3(1.0), core * b * 0.5);
 
-    gl_FragColor = vec4(finalColor, alpha);
+    gl_FragColor = vec4(finalColor, clamp(intensity, 0.0, 1.0));
   }
 `;
 
@@ -261,6 +316,8 @@ export function createStarsLayer(scene: THREE.Scene, labelsGroup: THREE.Group): 
   // Uniforms for scintillation shader
   const scintillationUniforms = {
     pointSize: { value: 1.5 },
+    pixelRatio: { value: 1.0 },
+    magLimit: { value: 6.5 },
     time: { value: 0.0 },
     zenith: { value: new THREE.Vector3(0, 1, 0) },
     scintillationIntensity: { value: 0.7 },
@@ -275,6 +332,7 @@ export function createStarsLayer(scene: THREE.Scene, labelsGroup: THREE.Group): 
     vertexColors: true,
     transparent: true,
     depthWrite: false,
+    blending: THREE.AdditiveBlending,
   });
 
   const starsPoints = new THREE.Points(starsGeometry, starsMaterial);
@@ -453,6 +511,10 @@ export function createStarsLayer(scene: THREE.Scene, labelsGroup: THREE.Group): 
     // Point size depends on FOV/canvas and must update every frame, even when
     // the star geometry itself is reused.
     scintillationUniforms.pointSize.value = angularSizeToPixels(POINT_SOURCE_ANGULAR_SIZE_ARCSEC, fov, canvasHeight);
+    // Match the renderer's pixel-ratio cap (renderer/context.ts) so the PSF is
+    // sized in CSS pixels on HiDPI displays.
+    scintillationUniforms.pixelRatio.value = Math.min(window.devicePixelRatio, 2);
+    scintillationUniforms.magLimit.value = engine.mag_limit();
 
     // Star positions are J2000-fixed, so the visible set + LOD sampling only
     // change when one of these inputs changes. On a time-only advance the key

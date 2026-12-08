@@ -151,6 +151,12 @@ export const STARS_CATALOG_CAPACITY = 9500;
 export const POINT_SOURCE_ANGULAR_SIZE_ARCSEC = 1.0;
 export const POINT_SOURCE_MIN_SIZE_PX = 1.5; // Minimum size so stars don't disappear at wide FOV
 
+// Star PSF (see renderer/layers/stars.ts). Sprite extent grows linearly in
+// magnitude above the limit, i.e. logarithmically in flux.
+export const STAR_PSF_HALO_PX_PER_MAG = 3.0; // CSS px of sprite diameter per magnitude
+export const STAR_PSF_HALO_WEIGHT = 0.5; // Peak halo amplitude relative to core, for the brightest stars
+export const STAR_PSF_MIN_GAIN = 0.35; // Peak intensity of a star right at the limiting magnitude
+
 // -----------------------------------------------------------------------------
 // Major stars to label
 // -----------------------------------------------------------------------------
