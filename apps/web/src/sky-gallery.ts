@@ -144,6 +144,9 @@ export function setupSkyGallery(deps: SkyGalleryDeps): SkyGallery {
 
   function showCard(field: DeepField): void {
     if (!card) return;
+    // A different image starts fully shown (stops any blink/fade from the last
+    // one, e.g. when a tour moves to its next stop).
+    if (field !== currentField) resetOpacity();
     currentField = field;
     if (cardName) cardName.textContent = field.name;
     if (cardBadges) {
@@ -297,10 +300,7 @@ export function setupSkyGallery(deps: SkyGalleryDeps): SkyGallery {
     const moved = Math.hypot(e.clientX - downX, e.clientY - downY);
     if (moved > CLICK_SLOP_PX || performance.now() - downT > CLICK_MAX_MS) return;
     const field = deps.pickImage(e.clientX, e.clientY);
-    if (field) {
-      if (field !== currentField) resetOpacity();
-      showCard(field);
-    }
+    if (field) showCard(field);
   });
 
   return { focusImage, showCard, hideCard, openGallery, showImages: deps.enableImages };

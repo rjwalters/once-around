@@ -127,3 +127,7 @@ tests/screenshots/
 .wrangler/
 .dev.vars*
 apps/report-worker/wrangler.preview.jsonc
+
+# Python bytecode
+__pycache__/
+*.pyc

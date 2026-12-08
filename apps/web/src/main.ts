@@ -230,6 +230,8 @@ async function main(): Promise<void> {
       arModeManagerRef?.disable();
       guideStarLockRef?.release();
       if (tour.showSkyImages) skyGalleryRef?.showImages();
+      // Stop any in-flight gallery zoom so it can't fight the tour's FOV.
+      controls.animateFov(controls.getFov(), 0);
     },
     // Tours that feature sky images open each image's info card on arrival.
     onSkyImageKeyframe: (imageId) => {

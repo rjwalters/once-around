@@ -2429,9 +2429,6 @@ export const SPACE_MISSION_MOMENTS_TOUR: TourDefinition = {
 };
 
 /**
- * All predefined tours.
- */
-/**
  * Roman Space Telescope First Images (December 2026)
  *
  * Visits each of NASA's first Roman images, plate-solved and pinned to the
@@ -2491,6 +2488,9 @@ export const ROMAN_FIRST_IMAGES_TOUR: TourDefinition = {
   ],
 };
 
+/**
+ * All predefined tours.
+ */
 export const PREDEFINED_TOURS: TourDefinition[] = [
   ROMAN_FIRST_IMAGES_TOUR,
   ECLIPSE_2024_TOUR,
