@@ -1,7 +1,7 @@
 /**
  * Deep Field Image Data
  *
- * Catalog of deep field images (Hubble, JWST) with precise celestial coordinates.
+ * Catalog of deep field images (Hubble, JWST, Roman) with precise celestial coordinates.
  * These are real NASA images displayed at their actual sky positions.
  */
 
@@ -10,11 +10,20 @@ export interface DeepField {
   name: string;            // "Hubble Deep Field", "Whirlpool Galaxy"
   ra: number;              // Right ascension in degrees
   dec: number;             // Declination in degrees
-  sizeArcmin: number;      // Angular size in arcminutes
+  sizeArcmin: number;      // Angular size in arcminutes (image width)
+  heightArcmin?: number;   // Image height in arcminutes; omitted = square
   textureUrl: string;      // "/deep-fields/hdf.jpg"
-  rotationAngle: number;   // Sky orientation in degrees
+  rotationAngle: number;   // Object position angle in degrees (informational; not used to orient the image)
+  /**
+   * Plate-solved position angle (degrees, north through east) of the image's
+   * "up" direction. When set, the image is pinned to the sky at this
+   * orientation (and `ra`/`dec` must be the solved image center); otherwise it
+   * billboards toward the camera.
+   */
+  positionAngle?: number;
   description: string;     // For info popups
-  telescope: "HST" | "JWST";
+  credit?: string;         // Image credit line
+  telescope: "HST" | "JWST" | "Roman";
   category?: "deep_field" | "messier";  // Optional category for filtering
 }
 
@@ -443,6 +452,94 @@ export const DEEP_FIELD_DATA: DeepField[] = [
     description: "The Small Magellanic Cloud (SMC) is a dwarf irregular galaxy and satellite of the Milky Way, located 200,000 light-years away. Along with its larger companion the LMC, it is visible to the naked eye from the Southern Hemisphere. The SMC contains several hundred million stars and numerous star-forming regions.",
     telescope: "HST",
     category: "messier",
+  },
+
+  // ============================================
+  // ROMAN SPACE TELESCOPE FIRST IMAGES (December 2026)
+  // ============================================
+  // Source: https://science.nasa.gov/mission/roman-space-telescope/first-images
+  // Center, size and position angle come from plate-solving each released
+  // JPEG against Gaia (astrometry.net 5200 index series), so these images
+  // are pinned to the sky and line up with the stars behind them.
+
+  {
+    id: "ROMAN-CARINA",
+    name: "Carina Nebula Complex (Roman)",
+    ra: 159.4023,           // 10h 37m 37s — Gum 31 / NGC 3324
+    dec: -58.6669,          // -58° 40' 01"
+    sizeArcmin: 42.5,
+    heightArcmin: 23.9,
+    positionAngle: 79.8,
+    textureUrl: "/deep-fields/roman-carina.jpg",
+    rotationAngle: 0,
+    description: "Part of the Nancy Grace Roman Space Telescope's billion-pixel view of the Carina Nebula Complex, centered on the star-forming bubble Gum 31 about 7,500 light-years away. Roman assembled the full mosaic, a preview of its Galactic Plane Survey, in about 9 hours.",
+    credit: "NASA, STScI, Caltech/IPAC",
+    telescope: "Roman",
+    category: "deep_field",
+  },
+
+  {
+    id: "ROMAN-ABELL3128",
+    name: "Abell 3128 Galaxy Cluster (Roman)",
+    ra: 52.6499,            // 3h 30m 36s
+    dec: -52.5919,          // -52° 35' 31"
+    sizeArcmin: 56.2,
+    heightArcmin: 38.1,
+    positionAngle: 284.5,
+    textureUrl: "/deep-fields/roman-abell3128.jpg",
+    rotationAngle: 0,
+    description: "Abell 3128, a cluster of a few hundred galaxies about 800 million light-years away, captured in one of the Roman Space Telescope's first images. The stepped outline traces Roman's wide-field detector array; a single pointing covers more sky than the full Moon.",
+    credit: "NASA, Caltech/IPAC, STScI",
+    telescope: "Roman",
+    category: "deep_field",
+  },
+
+  {
+    id: "ROMAN-FORNAX-A",
+    name: "Fornax A (Roman)",
+    ra: 50.6680,            // 3h 22m 40s — NGC 1316
+    dec: -37.2115,          // -37° 12' 41"
+    sizeArcmin: 39.0,
+    heightArcmin: 21.9,
+    positionAngle: 303.0,
+    textureUrl: "/deep-fields/roman-fornax-a.jpg",
+    rotationAngle: 0,
+    description: "The giant galaxy NGC 1316 (Fornax A), 65 million light-years away, with its companion NGC 1317. Roman's single snapshot shows the faint shells and loops left by the galaxy's past mergers.",
+    credit: "NASA, STScI, Caltech/IPAC",
+    telescope: "Roman",
+    category: "deep_field",
+  },
+
+  {
+    id: "ROMAN-ORION",
+    name: "Orion Nebula (Roman)",
+    ra: 83.8543,            // 5h 35m 25s
+    dec: -5.4164,           // -5° 24' 59"
+    sizeArcmin: 101.4,
+    heightArcmin: 106.0,
+    positionAngle: 29.9,
+    textureUrl: "/deep-fields/roman-orion.jpg",
+    rotationAngle: 0,
+    description: "Eight Roman Space Telescope fields stitched into a near-infrared mosaic of the Orion Nebula star-forming region, about 1,500 light-years away. The infrared view reveals young stars and planet-forming disks hidden by dust.",
+    credit: "NASA, STScI, Caltech/IPAC",
+    telescope: "Roman",
+    category: "deep_field",
+  },
+
+  {
+    id: "ROMAN-LMC",
+    name: "Large Magellanic Cloud Bar (Roman)",
+    ra: 80.3358,            // 5h 21m 21s
+    dec: -69.5060,          // -69° 30' 22"
+    sizeArcmin: 67.9,
+    heightArcmin: 38.2,
+    positionAngle: 82.1,
+    textureUrl: "/deep-fields/roman-lmc.jpg",
+    rotationAngle: 0,
+    description: "A section of the Roman Space Telescope's survey of the Large Magellanic Cloud's central bar. The full image holds 10 to 15 million stars, including many variable stars, plus background galaxies seen through the satellite galaxy. It took about 28 hours with all eight of Roman's filters.",
+    credit: "NASA, STScI, Caltech/IPAC",
+    telescope: "Roman",
+    category: "deep_field",
   },
 ];
 

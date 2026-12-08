@@ -10,12 +10,15 @@ import { DEEP_FIELD_DATA, type DeepField } from "../../deepFieldData";
 import { SKY_RADIUS, DEEP_FIELD_FADE_START_PX, DEEP_FIELD_FADE_END_PX } from "../constants";
 import { deepFieldVertexShader, deepFieldFragmentShader } from "../shaders";
 import { raDecToPosition } from "../utils/coordinates";
+import { skyImageQuaternion } from "../../geometry/coordinates-three";
 import { smoothstep } from "../utils/math";
 
 interface DeepFieldMesh {
   field: DeepField;
   mesh: THREE.Mesh;
   material: THREE.ShaderMaterial;
+  /** True when pinned to the sky by a plate-solved position angle (no billboarding). */
+  skyAligned: boolean;
 }
 
 export interface DeepFieldsLayer {
@@ -89,15 +92,16 @@ export function createDeepFieldsLayer(
     for (const field of DEEP_FIELD_DATA) {
       // Calculate the world-space size of the quad
       // The quad needs to subtend the correct angular size on the sky sphere
-      // Angular size in radians = sizeArcmin / 60 * PI / 180
-      const sizeRadians = (field.sizeArcmin / 60) * (Math.PI / 180);
-
-      // The chord length for this angular size at SKY_RADIUS
-      // For small angles: chord ≈ 2 * r * sin(θ/2) ≈ r * θ
-      const quadSize = SKY_RADIUS * sizeRadians;
+      // Angular size in radians = arcmin / 60 * PI / 180, and for small angles
+      // the chord length at SKY_RADIUS is ≈ r * θ.
+      const arcminToWorld = (arcmin: number) => SKY_RADIUS * (arcmin / 60) * (Math.PI / 180);
 
       // Create plane geometry - sized to match angular extent on sky
-      const geometry = new THREE.PlaneGeometry(quadSize, quadSize);
+      // (square unless the field gives its own height)
+      const geometry = new THREE.PlaneGeometry(
+        arcminToWorld(field.sizeArcmin),
+        arcminToWorld(field.heightArcmin ?? field.sizeArcmin)
+      );
 
       // Load texture (with error handling for missing textures). The onLoad
       // callback requests a render so the image appears on the current static
@@ -133,15 +137,20 @@ export function createDeepFieldsLayer(
 
       // Create mesh
       const mesh = new THREE.Mesh(geometry, material);
-      mesh.renderOrder = 6; // Render on top of DSO ellipses (renderOrder 5)
+      // Render on top of DSO ellipses (renderOrder 5). Wider images draw first,
+      // so a smaller, more detailed image that overlaps a wide-field one (e.g.
+      // Hubble's M42 inside Roman's Orion mosaic) stays on top.
+      mesh.renderOrder = 6 - field.sizeArcmin / 10000;
 
       // Position on the sky sphere (slightly in front to prevent z-fighting with stars)
       const pos = raDecToPosition(field.ra, field.dec, SKY_RADIUS - 0.5);
       mesh.position.copy(pos);
 
-      // Apply rotation angle if specified
-      if (field.rotationAngle !== 0) {
-        mesh.rotation.z = (field.rotationAngle * Math.PI) / 180;
+      // Plate-solved images are pinned to the sky once; the rest billboard
+      // toward the camera in update().
+      const skyAligned = field.positionAngle !== undefined;
+      if (skyAligned) {
+        mesh.quaternion.copy(skyImageQuaternion(field.ra, field.dec, field.positionAngle!));
       }
 
       // Initially hidden
@@ -153,6 +162,7 @@ export function createDeepFieldsLayer(
         field,
         mesh,
         material,
+        skyAligned,
       });
     }
   }
@@ -190,7 +200,7 @@ export function createDeepFieldsLayer(
         dfm.mesh.visible = opacity > 0.01;
       }
 
-      if (dfm.mesh.visible) {
+      if (dfm.mesh.visible && !dfm.skyAligned) {
         // Billboard toward camera - copy camera orientation so plane faces viewer
         dfm.mesh.quaternion.copy(camera.quaternion);
       }

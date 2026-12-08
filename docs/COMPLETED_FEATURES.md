@@ -365,15 +365,16 @@ Location-aware totality path tools in the eclipse banner (`eclipsePaths.ts`, `ec
 
 ## Deep Sky Objects
 
-DSO ellipse markers and 29 deep field images rendered with full visual treatment.
+DSO ellipse markers and 34 deep field images rendered with full visual treatment.
 
 ### Deep Field Images
 
-High-resolution imagery from Hubble and JWST displayed at actual sky positions:
+High-resolution imagery from Hubble, JWST and Roman displayed at actual sky positions:
 
 **Deep Fields:**
 - Hubble Deep Field (HDF), Hubble Ultra Deep Field (HUDF)
 - JWST First Deep Field (SMACS 0723), Cosmic Cliffs (Carina), Pillars of Creation
+- Roman first images (Dec 2026): Carina Nebula Complex (Gum 31), Abell 3128, Fornax A, Orion Nebula, LMC bar. Plate-solved, so they are pinned to the sky at their true position, scale and orientation
 
 **Galaxies:**
 - M31 (Andromeda), M33 (Triangulum), M51 (Whirlpool), M81 (Bode's), M82 (Cigar)

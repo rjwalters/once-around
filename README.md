@@ -44,7 +44,7 @@ An interactive celestial visualizer for Paul Fellows' excellent [Once Around](ht
 - **FGS guide star lock** (`G`) — lock onto a guide star and track it, telescope-style
 
 ### Deep Sky Objects
-- **29 deep field images** from Hubble and JWST at actual sky positions
+- **34 deep field images** from Hubble, JWST and the Roman Space Telescope at actual sky positions
 - **DSO markers** for galaxies, nebulae, and star clusters with info popups
 
 ### Satellites & Meteor Showers
